@@ -500,14 +500,15 @@
   var HYPSO_COLORS = ["#14532d", "#1d6b38", "#2e8b47", "#43a35a",
                       "#5cb96e", "#84cc7f", "#b5dd8a", "#e3e894", "#f7d774"];
   var HYPSO_BAND = 0.20, HYPSO_SCALE = 1.8;
-  function hypsoBandOf(h, x, y) {
-    if (!h.slope) return 4;
+  function hypsoHeightOf(h, x, y) {
+    if (!h.slope) return 0;
     var range = Math.max(0.001, h.slope.hMax - h.slope.hMin);
     var mid = (h.slope.hMin + h.slope.hMax) / 2;
-    var hs = (slopeHeightOf(h, x, y) - mid) / range * HYPSO_SCALE;
-    return clamp(Math.floor(hs / HYPSO_BAND) + 4, 0, 8);
+    return (slopeHeightOf(h, x, y) - mid) / range * HYPSO_SCALE;
   }
-  function hypsoColorOf(h, x, y) { return HYPSO_COLORS[hypsoBandOf(h, x, y)]; }
+  function hypsoBandOf(h, x, y) {
+    return clamp(Math.floor(hypsoHeightOf(h, x, y) / HYPSO_BAND) + 4, 0, 8);
+  }
 
   function makeSlope(h) {
     var sl = null, attempt, i, j;
@@ -1471,43 +1472,245 @@
     return pts;
   }
 
-  /* Green as a hypsometric tint (段彩図): polar grid over the
-     ellipse, each quad filled flat with the colour band for its
-     centre height. Quads are painted far-to-near. */
-  function drawGreenHypso(h) {
-    var pin = h.pin;
-    var dBall = dist(ball, pin);
-    var rings = dBall < 40 ? 22 : dBall < 110 ? 16 : 10;
-    var sectors = dBall < 40 ? 64 : dBall < 110 ? 48 : 36;
-    var verts = [];
-    for (var i = 0; i <= rings; i++) {
+  /* Green as a hypsometric tint (段彩図) with smooth band
+     boundaries: marching squares traces each band threshold as
+     contour polylines whose vertices sit at the interpolated
+     crossing position on cell edges, so boundaries are smooth
+     curves instead of cell-edge staircases (visible at putter
+     distance with flat per-cell fills). Each threshold region
+     {height >= t} is filled in one path (nonzero winding:
+     segments are oriented with the region on their left, open
+     contours are closed along the ellipse rim), painting bands
+     low to high over a base ellipse. Geometry is built once per
+     hole and cached; everything lies on the flat z=0 plane, the
+     same plane the ball, pin and golfer stand on. */
+  function buildGreenHypsoGeom(h) {
+    var pin = h.pin, rx = h.greenRx, ry = h.greenRy;
+    var cell = 0.45;
+    var nx = Math.max(24, Math.ceil(2 * rx / cell));
+    var ny = Math.max(24, Math.ceil(2 * ry / cell));
+    var dx = 2 * rx / nx, dy = 2 * ry / ny;
+    var x0 = pin.x - rx, y0 = pin.y - ry;
+    var hs = [], i, j;
+    for (j = 0; j <= ny; j++) {
       var row = [];
-      for (var j = 0; j < sectors; j++) {
-        var a = j / sectors * Math.PI * 2, r = i / rings;
-        row.push([pin.x + Math.cos(a) * h.greenRx * r,
-                  pin.y + Math.sin(a) * h.greenRy * r, 0]);
-      }
-      verts.push(row);
+      for (i = 0; i <= nx; i++) row.push(hypsoHeightOf(h, x0 + i * dx, y0 + j * dy));
+      hs.push(row);
     }
-    var quads = [];
-    for (var i2 = 0; i2 < rings; i2++) {
-      var rm = (i2 + 0.5) / rings;
-      for (var j2 = 0; j2 < sectors; j2++) {
-        var am = (j2 + 0.5) / sectors * Math.PI * 2;
-        var cx = pin.x + Math.cos(am) * h.greenRx * rm;
-        var cy = pin.y + Math.sin(am) * h.greenRy * rm;
-        quads.push({
-          pts: [verts[i2][j2], verts[i2 + 1][j2],
-                verts[i2 + 1][(j2 + 1) % sectors], verts[i2][(j2 + 1) % sectors]],
-          cx: cx, cy: cy, depth: toCam(cx, cy, 0).d
+    function nodeX(i2) { return x0 + i2 * dx; }
+    function nodeY(j2) { return y0 + j2 * dy; }
+    // clip a segment to the green ellipse; returns [p, q] or null
+    function clipSegEllipse(p, q) {
+      var px = (p[0] - pin.x) / rx, py = (p[1] - pin.y) / ry;
+      var qx = (q[0] - pin.x) / rx - px, qy = (q[1] - pin.y) / ry - py;
+      var A = qx * qx + qy * qy, B = 2 * (px * qx + py * qy), C = px * px + py * py - 1;
+      var s0 = 0, s1 = 1;
+      if (A < 1e-12) { if (C > 0) return null; }
+      else {
+        var disc = B * B - 4 * A * C;
+        if (disc < 0) return null;
+        var sq = Math.sqrt(disc);
+        s0 = Math.max(0, (-B - sq) / (2 * A));
+        s1 = Math.min(1, (-B + sq) / (2 * A));
+        if (s1 <= s0) return null;
+      }
+      return [
+        [p[0] + (q[0] - p[0]) * s0, p[1] + (q[1] - p[1]) * s0],
+        [p[0] + (q[0] - p[0]) * s1, p[1] + (q[1] - p[1]) * s1]
+      ];
+    }
+    // marching-squares segments for threshold t, oriented with
+    // the {hs >= t} region on the left of travel
+    function contourSegments(t) {
+      var segs = [];
+      for (var j2 = 0; j2 < ny; j2++) for (var i2 = 0; i2 < nx; i2++) {
+        var v00 = hs[j2][i2], v10 = hs[j2][i2 + 1];
+        var v01 = hs[j2 + 1][i2], v11 = hs[j2 + 1][i2 + 1];
+        var idx = (v00 >= t ? 1 : 0) | (v10 >= t ? 2 : 0) |
+                  (v11 >= t ? 4 : 0) | (v01 >= t ? 8 : 0);
+        if (idx === 0 || idx === 15) continue;
+        var xa = nodeX(i2), xb = nodeX(i2 + 1), ya = nodeY(j2), yb = nodeY(j2 + 1);
+        function cross(ax, ay, va, bx, by, vb) {
+          var s = (t - va) / (vb - va);
+          return [ax + (bx - ax) * s, ay + (by - ay) * s];
+        }
+        var e = [
+          cross(xa, ya, v00, xb, ya, v10),   // 0 bottom
+          cross(xb, ya, v10, xb, yb, v11),   // 1 right
+          cross(xa, yb, v01, xb, yb, v11),   // 2 top
+          cross(xa, ya, v00, xa, yb, v01)    // 3 left
+        ];
+        var pairs;
+        switch (idx) {
+          case 1: pairs = [[0, 3]]; break;
+          case 2: pairs = [[1, 0]]; break;
+          case 3: pairs = [[1, 3]]; break;
+          case 4: pairs = [[2, 1]]; break;
+          case 5: pairs = (v00 + v10 + v01 + v11) / 4 >= t ?
+                    [[1, 0], [3, 2]] : [[0, 3], [2, 1]]; break;
+          case 6: pairs = [[2, 0]]; break;
+          case 7: pairs = [[2, 3]]; break;
+          case 8: pairs = [[3, 2]]; break;
+          case 9: pairs = [[0, 2]]; break;
+          case 10: pairs = (v00 + v10 + v01 + v11) / 4 >= t ?
+                    [[0, 3], [2, 1]] : [[1, 0], [3, 2]]; break;
+          case 11: pairs = [[1, 2]]; break;
+          case 12: pairs = [[3, 1]]; break;
+          case 13: pairs = [[0, 1]]; break;
+          case 14: pairs = [[3, 0]]; break;
+          default: pairs = [];
+        }
+        pairs.forEach(function (pr) {
+          var clipped = clipSegEllipse(e[pr[0]], e[pr[1]]);
+          if (clipped) segs.push(clipped);
         });
       }
+      return segs;
     }
-    quads.sort(function (a, b) { return b.depth - a.depth; });
-    quads.forEach(function (q) {
-      var fill = hypsoColorOf(h, q.cx, q.cy);
-      drawPoly(q.pts, fill, fill);
+    // join segments into chains, then assemble boundary loops:
+    // a region touching the rim in several places has one
+    // boundary loop alternating contour chains and rim arcs, so
+    // open chains are linked end-to-start along the rim (CCW,
+    // region on the left) instead of each closing on its own
+    function chainsOf(segs) {
+      function key(p) { return Math.round(p[0] * 1000) + "," + Math.round(p[1] * 1000); }
+      var byStart = {}, byEnd = {};
+      segs.forEach(function (s, si) {
+        var k = key(s[0]);
+        (byStart[k] = byStart[k] || []).push(si);
+        var k2 = key(s[1]);
+        (byEnd[k2] = byEnd[k2] || []).push(si);
+      });
+      var used = new Array(segs.length).fill(false);
+      var polys = [], openChains = [];
+      for (var si0 = 0; si0 < segs.length; si0++) {
+        if (used[si0]) continue;
+        var chain = [segs[si0][0], segs[si0][1]];
+        used[si0] = true;
+        for (;;) {
+          var endKey = key(chain[chain.length - 1]);
+          var cands = byStart[endKey] || [];
+          var next = -1;
+          for (var c = 0; c < cands.length; c++) {
+            if (!used[cands[c]]) { next = cands[c]; break; }
+          }
+          if (next < 0) break;
+          used[next] = true;
+          chain.push(segs[next][1]);
+        }
+        for (;;) {
+          var startKey = key(chain[0]);
+          var preds = byEnd[startKey] || [];
+          var prev = -1;
+          for (var c2 = 0; c2 < preds.length; c2++) {
+            if (!used[preds[c2]]) { prev = preds[c2]; break; }
+          }
+          if (prev < 0) break;
+          used[prev] = true;
+          chain.unshift(segs[prev][0]);
+        }
+        if (key(chain[0]) === key(chain[chain.length - 1])) {
+          chain.pop();
+          if (chain.length >= 3) polys.push(chain);
+        } else if (chain.length >= 2) {
+          openChains.push(chain);
+        }
+      }
+      function angleOf(p) {
+        return Math.atan2((p[1] - pin.y) / ry, (p[0] - pin.x) / rx);
+      }
+      var chainUsed = new Array(openChains.length).fill(false);
+      for (var ci = 0; ci < openChains.length; ci++) {
+        if (chainUsed[ci]) continue;
+        var poly = openChains[ci].slice();
+        chainUsed[ci] = true;
+        var cur = ci;
+        for (;;) {
+          var bAng = angleOf(openChains[cur][openChains[cur].length - 1]);
+          var best = -1, bestSweep = Infinity;
+          for (var cj = 0; cj < openChains.length; cj++) {
+            if (cj !== ci && chainUsed[cj]) continue;
+            var sweep = angleOf(openChains[cj][0]) - bAng;
+            while (sweep <= 1e-9) sweep += Math.PI * 2;
+            if (sweep < bestSweep) { bestSweep = sweep; best = cj; }
+          }
+          var steps = Math.max(1, Math.ceil(bestSweep / (Math.PI / 60)));
+          for (var s2 = 1; s2 < steps; s2++) {
+            var ang = bAng + bestSweep * s2 / steps;
+            poly.push([pin.x + Math.cos(ang) * rx, pin.y + Math.sin(ang) * ry]);
+          }
+          if (best === ci) break;
+          chainUsed[best] = true;
+          for (var k3 = 1; k3 < openChains[best].length; k3++) poly.push(openChains[best][k3]);
+          cur = best;
+        }
+        if (poly.length >= 3) polys.push(poly);
+      }
+      return { polys: polys, hasOpen: openChains.length > 0 };
+    }
+    var regions = [];
+    for (var b = 1; b <= 8; b++) {
+      var t = (b - 4) * HYPSO_BAND;
+      var segs = contourSegments(t);
+      if (!segs.length) {
+        // whole green above the threshold, or none of it
+        if (hypsoHeightOf(h, pin.x, pin.y) >= t) {
+          regions.push({ fill: HYPSO_COLORS[b],
+                         polys: [ellipsePts({ x: pin.x, y: pin.y, rx: rx, ry: ry }, 72)] });
+        }
+        continue;
+      }
+      var chained = chainsOf(segs);
+      if (!chained.hasOpen) {
+        // closed contours only: if the region reaches the rim
+        // (e.g. a low island inside high ground), the ellipse
+        // outline is part of the region boundary too
+        var rimAbove = 0;
+        for (var ra = 0; ra < 72; ra++) {
+          var ang2 = ra / 72 * Math.PI * 2;
+          if (hypsoHeightOf(h, pin.x + Math.cos(ang2) * rx * 0.995,
+                               pin.y + Math.sin(ang2) * ry * 0.995) >= t) rimAbove++;
+        }
+        if (rimAbove > 36) {
+          chained.polys.push(ellipsePts({ x: pin.x, y: pin.y, rx: rx, ry: ry }, 72));
+        }
+      }
+      regions.push({ fill: HYPSO_COLORS[b], polys: chained.polys });
+    }
+    return regions;
+  }
+  // fill several world polygons as one path (nonzero winding),
+  // clipped at the near plane like drawPoly
+  function drawPolysFill(polys, fill) {
+    ctx.beginPath();
+    var any = false;
+    polys.forEach(function (pts) {
+      var camPts = pts.map(function (p) { return toCam(p[0], p[1], 0); });
+      var clipped = [];
+      for (var i = 0; i < camPts.length; i++) {
+        var cur = camPts[i], nxt = camPts[(i + 1) % camPts.length];
+        var curIn = cur.d >= 1.6, nxtIn = nxt.d >= 1.6;
+        if (curIn) clipped.push(cur);
+        if (curIn !== nxtIn) {
+          var tt = (1.6 - cur.d) / (nxt.d - cur.d);
+          clipped.push({ s: cur.s + (nxt.s - cur.s) * tt, d: 1.6, z: 0 });
+        }
+      }
+      if (clipped.length < 3) return;
+      any = true;
+      clipped.forEach(function (c, i2) {
+        var p = projectC(c);
+        if (i2 === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
     });
+    if (any) { ctx.fillStyle = fill; ctx.fill(); }
+  }
+  function drawGreenHypso(h) {
+    if (!h._hypsoGeom) h._hypsoGeom = buildGreenHypsoGeom(h);
+    drawPoly(ellipsePts({ x: h.pin.x, y: h.pin.y, rx: h.greenRx, ry: h.greenRy }, 72),
+             HYPSO_COLORS[0], HYPSO_COLORS[0]);
+    h._hypsoGeom.forEach(function (r) { drawPolysFill(r.polys, r.fill); });
   }
 
   function drawScene(now) {
