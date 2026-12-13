@@ -281,7 +281,7 @@
         </div>
         <div class="row">
           <div class="ico">🌬️</div>
-          <p><b>風・池・OB・バンカーあり</b><br>池とOBは＋1打で打ち直し。グリーンはパター（強すぎ注意）。</p>
+          <p><b>風・池・OB・バンカーあり</b><br>池とOBは＋1打で打ち直し。パターは下から上へ縦にラインを引いて離す（真っ直ぐ引けば真っ直ぐ転がる）。</p>
         </div>
       </div>
       <div class="legend">
@@ -764,7 +764,7 @@
       b.disabled = state !== "aim";
       b.addEventListener("click", function () {
         if (state !== "aim") return;
-        club = c; renderClubs(); updateLieInfo();
+        club = c; renderClubs(); updateLieInfo(); updatePad();
       });
       wrap.appendChild(b);
     });
@@ -791,12 +791,18 @@
   function updatePad() {
     pad.classList.toggle("disabled", state !== "aim");
     if (state === "aim") {
-      $("padLabel").textContent = lie === "green" ? "反時計回りに小さく円を描いてパット！" : "反時計回りに円を描いてスイング！";
-      $("padSub").textContent = "横長→低弾道　縦長→高弾道　右寄り→スライス　左寄り→フック";
+      if (club.id === "pt") {
+        $("padLabel").textContent = "下から上へ縦にラインを引いて離す！";
+        $("padSub").textContent = "真っ直ぐ→真っ直ぐ　傾き→方向　長さと速さ→強さ　曲がるとブレる";
+      } else {
+        $("padLabel").textContent = "反時計回りに円を描いてスイング！";
+        $("padSub").textContent = "横長→低弾道　縦長→高弾道　右寄り→スライス　左寄り→フック";
+      }
     } else if (state === "shot") {
       $("padLabel").textContent = "ボール飛行中…";
       $("padSub").textContent = "";
     }
+    if (typeof drawPadGuide === "function") drawPadGuide();
   }
 
   function showFeedback(html) {
@@ -925,6 +931,41 @@
       dur: dur
     };
   }
+  // Putter: draw a vertical line from bottom to top and release.
+  // Power comes from both the line length and how fast it was drawn;
+  // direction from the line's tilt (straight line = straight roll).
+  // Wobbling / curving mid-draw adds directional error (ブレ).
+  function analyzePutt(pts) {
+    var n = pts.length;
+    if (n < 4) return null;
+    var start = pts[0], end = pts[n - 1], i;
+    var dy = start.y - end.y;              // up is positive
+    var dx = end.x - start.x;
+    var minLen = Math.max(36, PH * 0.2);
+    if (dy < minLen) return { invalid: true, dy: dy };
+    var dur = Math.max(0.05, (end.t - start.t) / 1000);
+    var pathLen = 0;
+    for (i = 1; i < n; i++) pathLen += Math.hypot(pts[i].x - pts[i-1].x, pts[i].y - pts[i-1].y);
+    var speed = dy / dur;                  // px per second, upward
+    var lengthScore = clamp((dy / PH - 0.14) / 0.72, 0, 1);
+    var speedScore = clamp((speed - 120) / 850, 0, 1);
+    var power = clamp(0.55 * lengthScore + 0.45 * speedScore, 0.03, 1);
+    // Tilt of the start->end line: 0 = perfectly straight up.
+    var tilt = Math.atan2(dx, dy);
+    var puttAngle = clamp(tilt * 0.9, -0.38, 0.38);
+    // Wobble: RMS perpendicular distance from the straight start->end line.
+    var len = Math.hypot(dx, dy) || 1, sq = 0;
+    for (i = 0; i < n; i++) {
+      var dist = Math.abs((pts[i].x - start.x) * (-dy) + (pts[i].y - start.y) * dx) / len;
+      sq += dist * dist;
+    }
+    var wobble = Math.sqrt(sq / n) / dy;   // 0 = ruler-straight
+    return {
+      putt: true, power: power, puttAngle: puttAngle, tilt: tilt,
+      wobble: wobble, dy: dy, speed: speed, pathLen: pathLen,
+      bias: 0, traj: 0, dur: dur
+    };
+  }
   function trajLabel(t) {
     return t > 0.42 ? "低い弾道" : t > 0.16 ? "やや低い弾道" :
            t < -0.42 ? "高い弾道" : t < -0.16 ? "やや高い弾道" : "通常の弾道";
@@ -948,6 +989,12 @@
                  traj: traj, runTarget: 0, landed: false, treeHit: false };
 
     var dirAng = aimAngle + curveSign * curveAmt * 0.20;
+    if (club.id === "pt" && an.putt) {
+      // Tilt sets direction; wobble adds a random directional error.
+      var wobbleErr = clamp((an.wobble - 0.012) * 1.6, 0, 0.16);
+      dirAng = aimAngle + an.puttAngle + (Math.random() * 2 - 1) * wobbleErr;
+      curveAmt = 0;
+    }
     var dir = { x: Math.sin(dirAng), y: Math.cos(dirAng) };
 
     if (club.id === "pt") {
@@ -980,7 +1027,11 @@
 
     state = "shot";
     lipCooldown = 0;
-    var curveLabel = curveAmt < 0.07 ? "ストレート" :
+    var curveLabel = (club.id === "pt" && an.putt) ?
+      (Math.abs(an.puttAngle) < 0.02 ? "真っ直ぐ" :
+       an.puttAngle > 0 ? "右へ" : "左へ") +
+      (an.wobble > 0.05 ? "・ブレあり" : "") :
+      curveAmt < 0.07 ? "ストレート" :
       curveAmt < 0.16 ? (curveSign > 0 ? "軽いスライス" : "軽いフック") :
       (curveSign > 0 ? "スライス！" : "フック！");
     showFeedback(
@@ -1563,6 +1614,26 @@
     tctx.clearRect(0, 0, PW, PH);
     var cxp = PW / 2, cyp = PH / 2 + 4;
     var r = Math.min(PW, PH) * 0.34;
+    if (club.id === "pt" && state === "aim") {
+      // Straight dotted assist line, fixed length, bottom -> top.
+      var assistLen = PH * 0.62;
+      var ay0 = PH * 0.86, ay1 = ay0 - assistLen;
+      tctx.save();
+      tctx.strokeStyle = "rgba(255,255,255,.8)";
+      tctx.lineWidth = 2.5;
+      tctx.setLineDash([7, 7]);
+      tctx.beginPath(); tctx.moveTo(cxp, ay0); tctx.lineTo(cxp, ay1); tctx.stroke();
+      tctx.setLineDash([]);
+      tctx.fillStyle = "rgba(255,255,255,.9)";
+      tctx.beginPath();
+      tctx.moveTo(cxp, ay1 - 12);
+      tctx.lineTo(cxp - 7, ay1 + 2);
+      tctx.lineTo(cxp + 7, ay1 + 2);
+      tctx.closePath(); tctx.fill();
+      tctx.fillStyle = "rgba(255,255,255,.55)";
+      tctx.beginPath(); tctx.arc(cxp, ay0, 4, 0, Math.PI * 2); tctx.fill();
+      tctx.restore();
+    } else {
     tctx.save();
     tctx.strokeStyle = "rgba(255,255,255,.75)";
     tctx.lineWidth = 2.5;
@@ -1579,6 +1650,7 @@
     tctx.fillStyle = "rgba(255,255,255,.55)";
     tctx.beginPath(); tctx.arc(cxp, cyp, 4, 0, Math.PI * 2); tctx.fill();
     tctx.restore();
+    }
     if (tracePts.length > 1) {
       tctx.save();
       tctx.globalAlpha = traceFade;
@@ -1618,6 +1690,18 @@
     if (Math.hypot(p.x - last.x, p.y - last.y) < 3) return;
     tracePts.push(p);
     drawPadGuide();
+    if (club.id === "pt") {
+      var pa = analyzePutt(tracePts);
+      if (pa && !pa.invalid) {
+        var dirText = Math.abs(pa.puttAngle) < 0.02 ? "真っ直ぐ" :
+          pa.puttAngle > 0 ? "右へ" : "左へ";
+        $("padLabel").textContent = "パワー約" + Math.round(pa.power * 100) + "%　" +
+          dirText + (pa.wobble > 0.05 ? "・ブレ注意" : "") + "　離してパット！";
+      } else {
+        $("padLabel").textContent = "下から上へ縦にラインを引いて…";
+      }
+      return;
+    }
     if (tracePts.length > 14) {
       var an = analyzeTrace(tracePts);
       if (an && an.signedDeg > 90) {
@@ -1635,6 +1719,17 @@
     if (!tracing) return;
     tracing = false;
     if (state !== "aim") { drawPadGuide(); return; }
+    if (club.id === "pt") {
+      var pa = analyzePutt(tracePts);
+      if (!pa || pa.invalid) {
+        setMessage("下から上へ、もう少し長く縦にラインを引いてください");
+        $("padLabel").textContent = "下から上へ縦にラインを引いて離す！";
+        traceFade = 1;
+        return;
+      }
+      doShot(pa);
+      return;
+    }
     var an = analyzeTrace(tracePts);
     if (an && an.signedDeg > 90) {
       setMessage("逆回り（反時計回り）で円を描いてください");
