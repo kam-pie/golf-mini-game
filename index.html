@@ -471,7 +471,10 @@
      is kept in a moderate band so putts are neither dead straight
      nor impossible. Rendered as a hypsometric tint (段彩図):
      nine colour bands by height (see drawGreenHypso). */
-  var SLOPE_K = 22;   // slope acceleration = SLOPE_K * height gradient
+  var SLOPE_K = 34;   // slope acceleration = SLOPE_K * height gradient
+                      // (raised ~1.55x from 22 for stronger break;
+                      //  steepest accepted gradient 0.11 gives max
+                      //  slope accel 3.74, below green friction 5.0)
   function slopeHeightOf(h, x, y) {
     var sl = h.slope;
     if (!sl) return 0;
@@ -633,6 +636,13 @@
   var trees = [];
   var lie = "tee";
   var lipCooldown = 0, shotClock = 0;
+  // Cup close-up effect: camera swoops beside the hole in slow
+  // motion when the ball is on a line to drop, the flag lifts out,
+  // and make / lip-out / graze are shown up close.
+  var cupFx = { active: false, mode: "", t: 0, hasCam: false,
+                camX: 0, camY: 0, camAng: 0, lift: 0, hop: 0,
+                rejected: false, grazed: false, sink: 0,
+                sinkFrom: { x: 0, y: 0 }, particles: [], cooldown: 0 };
   var cam = { x: 0, y: -26, h: 13, ang: 0 };
   var feedbackTimer = 0;
 
@@ -783,6 +793,9 @@
     holeIdx = idx;
     strokes = 0;
     ball = { x: 0, y: 0, z: 0 };
+    cupFx.active = false; cupFx.mode = ""; cupFx.hasCam = false;
+    cupFx.rejected = false; cupFx.grazed = false; cupFx.lift = 0;
+    cupFx.hop = 0; cupFx.sink = 0; cupFx.particles = []; cupFx.cooldown = 0;
     vel = { x: 0, y: 0, z: 0 };
     rolling = false; rollSpeed = 0;
     lie = "tee";
@@ -1126,6 +1139,7 @@
   }
 
   function endShotToAim(msg) {
+    releaseCupFx();
     lie = surfaceAt(ball.x, ball.y);
     if (lie === "pond") lie = "rough";
     ball.z = 0; rolling = false; rollSpeed = 0; vel = { x: 0, y: 0, z: 0 };
@@ -1142,6 +1156,7 @@
   }
 
   function penaltyDrop(kind) {
+    releaseCupFx();
     strokes++; // penalty
     ball = { x: shotStart.x, y: shotStart.y, z: 0 };
     vel = { x: 0, y: 0, z: 0 }; rolling = false; rollSpeed = 0;
@@ -1265,6 +1280,68 @@
     return (lo + hi) / 2;
   }
 
+  function ballVel2() {
+    return rolling ? { x: rollVel.x, y: rollVel.y } : { x: vel.x, y: vel.y };
+  }
+  // Is the ball travelling on a line that threatens the cup?
+  function cupApproach() {
+    var pin = hole().pin, v = ballVel2();
+    var sp = Math.hypot(v.x, v.y);
+    var dx = pin.x - ball.x, dy = pin.y - ball.y;
+    var dc = Math.hypot(dx, dy);
+    if (sp < 0.4 || dc < 0.001) return null;
+    return { dc: dc, sp: sp,
+             along: (dx * v.x + dy * v.y) / sp,       // >0: still closing
+             miss: Math.abs(dx * v.y - dy * v.x) / sp, // closest-approach offset
+             vx: v.x, vy: v.y };
+  }
+  function setCupCam(dirx, diry) {
+    var pin = hole().pin;
+    var px = diry, py = -dirx; // right of travel
+    if ((cam.x - pin.x) * px + (cam.y - pin.y) * py < 0) { px = -px; py = -py; }
+    cupFx.camX = pin.x + px * 4.2 - dirx * 0.9;
+    cupFx.camY = pin.y + py * 4.2 - diry * 0.9;
+    cupFx.camAng = Math.atan2(pin.x - cupFx.camX, pin.y - cupFx.camY);
+    cupFx.hasCam = true;
+  }
+  function maybeTriggerCupFx() {
+    if (state !== "shot" || cupFx.active || cupFx.cooldown > 0) return;
+    if (ball.z > 1.6) return;
+    var a = cupApproach();
+    if (!a) return;
+    if (a.dc < 6.5 && a.along > 0.4 && a.miss < 0.95) {
+      setCupCam(a.vx / a.sp, a.vy / a.sp);
+      cupFx.active = true; cupFx.mode = "watch"; cupFx.t = 0;
+    }
+  }
+  function releaseCupFx() {
+    if (cupFx.active) { cupFx.active = false; cupFx.mode = ""; cupFx.cooldown = 0.7; }
+  }
+  function startCupSink() {
+    var pin = hole().pin;
+    if (!cupFx.hasCam) {
+      var v = ballVel2(), sp = Math.hypot(v.x, v.y);
+      if (sp > 0.4) setCupCam(v.x / sp, v.y / sp); else setCupCam(0, 1);
+    }
+    cupFx.active = true; cupFx.mode = "sink"; cupFx.sink = 0; cupFx.t = 0;
+    cupFx.sinkFrom = { x: ball.x, y: ball.y };
+    ball.x = pin.x; ball.y = pin.y; ball.z = 0;
+    rolling = false; rollSpeed = 0; rollVel = { x: 0, y: 0 };
+    vel = { x: 0, y: 0, z: 0 };
+    state = "cupSink";
+    setMessage("カップイン！");
+    var cols = ["#e63946", "#ffd166", "#ffffff", "#4cc9f0", "#80ed99"];
+    for (var i = 0; i < 42; i++) {
+      var ang = Math.random() * Math.PI * 2, spd = rand(0.6, 2.4);
+      cupFx.particles.push({
+        x: pin.x, y: pin.y, z: 0.15,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        vz: rand(1.6, 3.6), life: rand(0.7, 1.25),
+        col: cols[i % cols.length], r: rand(0.035, 0.075)
+      });
+    }
+  }
+
   function stepPhysics(h) {
     var pin = hole().pin;
     lipCooldown = Math.max(0, lipCooldown - h);
@@ -1306,8 +1383,8 @@
       // direct drop into cup
       if (ball.z < 0.45 && vel.z < 0 && dist(ball, pin) < 0.5 &&
           Math.sqrt(vel.x*vel.x + vel.y*vel.y) < 9) {
-        ball.x = pin.x; ball.y = pin.y; ball.z = 0;
-        finishHole(true);
+        ball.z = 0;
+        startCupSink();
         return;
       }
 
@@ -1391,19 +1468,55 @@
         }
       }
 
-      // cup capture / lip-out
+      // cup capture / lip-out / graze. Capture is decided at first
+      // entry into the cup radius: a ball arriving too hot is
+      // deflected off the lip and marked rejected, so it cannot
+      // drop late after merely slowing down inside the radius.
       var dc = dist(ball, pin);
+      if (dc > 2.6) { cupFx.rejected = false; cupFx.grazed = false; }
       if (dc < 0.55) {
-        if (rollSpeed < 4.6) {
-          ball.x = pin.x; ball.y = pin.y;
-          setMessage("カップイン！");
-          finishHole(true);
+        if (rollSpeed < 4.6 && !cupFx.rejected) {
+          startCupSink();
           return;
-        } else if (lipCooldown <= 0) {
+        } else if (lipCooldown <= 0 && rollSpeed >= 4.6) {
           lipCooldown = 1.2;
-          rollSpeed *= 0.8;
-          rollVel.x *= 0.8; rollVel.y *= 0.8;
-          setMessage("強すぎてカップを通過…");
+          cupFx.rejected = true;
+          var ox = ball.x - pin.x, oy = ball.y - pin.y;
+          var od = Math.hypot(ox, oy) || 0.001;
+          var ux = rollVel.x / rollSpeed, uy = rollVel.y / rollSpeed;
+          // deflect to the side the ball is offset toward (dead
+          // centre: to its right), plus a push away from centre
+          var side = (ox * uy - oy * ux) >= 0 ? 1 : -1;
+          var px2 = uy * side, py2 = -ux * side;
+          var blend = clamp(od / 0.55, 0, 1);
+          var nx = ux * 0.72 + px2 * (0.68 - 0.28 * blend) + (ox / od) * 0.35 * blend;
+          var ny = uy * 0.72 + py2 * (0.68 - 0.28 * blend) + (oy / od) * 0.35 * blend;
+          var nl = Math.hypot(nx, ny) || 1;
+          rollSpeed *= 0.74;
+          rollVel = { x: nx / nl * rollSpeed, y: ny / nl * rollSpeed };
+          rollDir = { x: nx / nl, y: ny / nl };
+          cupFx.hop = 1;
+          setMessage("リップアウト！強すぎて縁に弾かれた…");
+          beep(520, 0.09, "square", 0.06);
+        }
+      } else if (dc < 0.95 && !cupFx.grazed && !cupFx.rejected &&
+                 rollSpeed >= 1.5 && lipCooldown <= 0) {
+        // graze: clipping the edge as it passes deflects it away
+        var rv = ((ball.x - pin.x) * rollVel.x +
+                  (ball.y - pin.y) * rollVel.y) / dc; // radial velocity
+        if (rv > -0.3) {
+          cupFx.grazed = true;
+          var gx2 = ball.x - pin.x, gy2 = ball.y - pin.y;
+          var vx2 = rollVel.x / rollSpeed, vy2 = rollVel.y / rollSpeed;
+          var gside = (gx2 * vy2 - gy2 * vx2) >= 0 ? -1 : 1; // rotate away from cup
+          var ga = 0.34 * gside, gc = Math.cos(ga), gs = Math.sin(ga);
+          var nvx = vx2 * gc - vy2 * gs, nvy = vx2 * gs + vy2 * gc;
+          rollSpeed *= 0.88;
+          rollVel = { x: nvx * rollSpeed, y: nvy * rollSpeed };
+          rollDir = { x: nvx, y: nvy };
+          cupFx.hop = 0.55;
+          setMessage("縁に触れて逸れた…");
+          beep(460, 0.07, "square", 0.05);
         }
       }
       if (isOB(ball.x, ball.y) && rollSpeed < 6) { penaltyDrop("ob"); return; }
@@ -1800,6 +1913,11 @@
     // green: flat fringe, then the hypsometric tint
     drawPoly(ellipsePts({ x: pin.x, y: pin.y, rx: h.greenRx + 2.5, ry: h.greenRy + 2.5 }), "#57b368");
     drawGreenHypso(h);
+    // the cup itself: pale rim + dark hole (big in close-up)
+    drawPoly(ellipsePts({ x: pin.x, y: pin.y, rx: 0.44, ry: 0.44 }, 40),
+             "rgba(255,255,255,.75)");
+    drawPoly(ellipsePts({ x: pin.x, y: pin.y, rx: 0.36, ry: 0.36 }, 40),
+             "#0e2417");
     // bunkers
     h.bunkers.forEach(function (e) {
       drawPoly(ellipsePts({ x: e.x, y: e.y, rx: e.rx + 1.2, ry: e.ry + 1.2 }), "#d9c184");
@@ -1830,8 +1948,11 @@
     drawables.forEach(function (it) {
       if (it.d < 2.5 || it.d > 420) return;
       if (it.kind === "pin") {
-        var base = project(pin.x, pin.y, 0), top = project(pin.x, pin.y, 2.4);
+        if (cupFx.lift >= 1) return; // flag pulled for the close-up
+        var liftZ = cupFx.lift * 2.8;
+        var base = project(pin.x, pin.y, liftZ), top = project(pin.x, pin.y, 2.4 + liftZ);
         if (!base || !top) return;
+        ctx.globalAlpha = 1 - cupFx.lift;
         var s2 = clamp(focal() / base.d, 0.5, 26);
         ctx.fillStyle = "rgba(0,0,0,.35)";
         ctx.beginPath(); ctx.ellipse(base.x, base.y, 0.55 * s2 * 0.28 + 1.2, 0.22 * s2 * 0.28 + 0.6, 0, 0, Math.PI * 2); ctx.fill();
@@ -1844,6 +1965,7 @@
         ctx.lineTo(top.x + 1.25 * s2 * 0.42, top.y + 0.32 * s2 * 0.42 + wave * 0.4);
         ctx.lineTo(top.x, top.y + 0.62 * s2 * 0.42);
         ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 1;
       } else {
         var t = it.t;
         var bp = project(t.x, t.y, 0);
@@ -1891,24 +2013,84 @@
       }
     }
 
-    // ball shadow + ball
-    var shadow = project(ball.x, ball.y, 0);
-    var bp3 = project(ball.x, ball.y, ball.z);
+    // ball shadow + ball (drawn big and clear in cup close-up;
+    // sinking ball is sucked to the centre then drops behind the
+    // front edge of the hole)
+    var sinkP = cupFx.mode === "sink" ? clamp(cupFx.sink, 0, 1) : 0;
+    var drawBX = ball.x, drawBY = ball.y;
+    if (cupFx.mode === "sink") {
+      var suck = clamp(sinkP * 1.7, 0, 1);
+      suck = suck * suck * (3 - 2 * suck);
+      drawBX = cupFx.sinkFrom.x + (pin.x - cupFx.sinkFrom.x) * suck;
+      drawBY = cupFx.sinkFrom.y + (pin.y - cupFx.sinkFrom.y) * suck;
+    }
+    var shadow = project(drawBX, drawBY, 0);
+    var bp3 = project(drawBX, drawBY, ball.z);
+    var closeUp = cupFx.active;
     if (shadow) {
-      var shR = clamp(150 / shadow.d, 2.5, 10) * clamp(1 - ball.z / 60, 0.45, 1);
+      var shR = (closeUp ? clamp(0.17 * focal() / shadow.d, 5, 52)
+                         : clamp(150 / shadow.d, 2.5, 10)) *
+                clamp(1 - ball.z / 60, 0.45, 1);
       ctx.fillStyle = "rgba(0,0,0,.30)";
       ctx.beginPath(); ctx.ellipse(shadow.x, shadow.y, shR, shR * 0.38, 0, 0, Math.PI * 2); ctx.fill();
     }
     if (bp3) {
-      var br = clamp(150 / bp3.d, 2.6, 10);
-      var grad = ctx.createRadialGradient(bp3.x - br * 0.35, bp3.y - br * 0.4, br * 0.15, bp3.x, bp3.y, br);
+      var br = closeUp ? clamp(0.17 * focal() / bp3.d, 5, 52)
+                       : clamp(150 / bp3.d, 2.6, 10);
+      var dropP = cupFx.mode === "sink" ? clamp((sinkP - 0.42) / 0.58, 0, 1) : 0;
+      dropP = dropP * dropP * (3 - 2 * dropP);
+      var hopOff = 4 * cupFx.hop * (1 - cupFx.hop) * br * 0.95;
+      var bcx = bp3.x, bcy = bp3.y - hopOff + dropP * br * 1.05;
+      var brr = br * (1 - 0.5 * dropP);
+      var grad = ctx.createRadialGradient(bcx - brr * 0.35, bcy - brr * 0.4, brr * 0.15, bcx, bcy, brr);
       grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.75, "#f1f5f2"); grad.addColorStop(1, "#b9c6bd");
       ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.arc(bp3.x, bp3.y, br, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bcx, bcy, brr, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = "rgba(90,110,95,.5)"; ctx.lineWidth = 1; ctx.stroke();
+      if (dropP > 0) {
+        // front edge of the hole swallows the lower half
+        var cupScr = project(pin.x, pin.y, 0);
+        if (cupScr) {
+          var cupRx = 0.38 * focal() / cupScr.d;
+          ctx.save();
+          ctx.beginPath(); ctx.rect(cupScr.x - cupRx * 1.6, cupScr.y, cupRx * 3.2, cupRx * 2);
+          ctx.clip();
+          ctx.fillStyle = "#0e2417";
+          ctx.beginPath();
+          ctx.ellipse(cupScr.x, cupScr.y, cupRx, cupRx * 0.46, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
     }
+    // ripple rings + confetti on the make
+    if (cupFx.mode === "sink" && cupFx.sink > 0.4) {
+      var rp = project(pin.x, pin.y, 0);
+      if (rp) {
+        for (var ri = 0; ri < 2; ri++) {
+          var rt = (cupFx.sink - 0.4 - ri * 0.28) / 0.85;
+          if (rt < 0 || rt > 1) continue;
+          var rr2 = (0.4 + rt * 1.7) * focal() / rp.d;
+          ctx.strokeStyle = "rgba(255,255,255," + (0.75 * (1 - rt)).toFixed(3) + ")";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(rp.x, rp.y, rr2, rr2 * 0.46, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+    cupFx.particles.forEach(function (pt) {
+      var pp = project(pt.x, pt.y, pt.z);
+      if (!pp) return;
+      ctx.globalAlpha = clamp(pt.life, 0, 1);
+      ctx.fillStyle = pt.col;
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, clamp(pt.r * focal() / pp.d, 1.5, 9), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
 
-    drawMinimap();
+    if (!cupFx.active) drawMinimap();
   }
 
   function drawMinimap() {
@@ -2164,8 +2346,38 @@
     var dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
 
+    cupFx.cooldown = Math.max(0, cupFx.cooldown - dt);
+    cupFx.hop = Math.max(0, cupFx.hop - dt * 2.1);
+    cupFx.lift = clamp(cupFx.lift + (cupFx.active ? dt * 2.4 : -dt * 2.4), 0, 1);
+    cupFx.particles = cupFx.particles.filter(function (pt) {
+      pt.life -= dt;
+      pt.vz -= 7.5 * dt;
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+      pt.z = Math.max(0.02, pt.z + pt.vz * dt);
+      return pt.life > 0;
+    });
+    maybeTriggerCupFx();
+    if (cupFx.active && cupFx.mode === "watch") {
+      cupFx.t += dt;
+      var ca2 = cupApproach();
+      if (cupFx.t > 6 || state !== "shot" ||
+          (ca2 && ca2.dc > 3.4 && ca2.along < 0)) releaseCupFx();
+    }
+    if (state === "cupSink") {
+      cupFx.sink += dt / 0.85;
+      if (cupFx.sink >= 1.55) {
+        releaseCupFx();
+        cupFx.hasCam = false;
+        finishHole(true);
+      }
+    }
+
     if (state === "shot") {
       var scale = rolling ? 1.25 : 1.4;
+      if (cupFx.active && cupFx.mode === "watch") {
+        var ca3 = cupApproach();
+        if (ca3 && ca3.dc < 4.2) scale *= 0.36; // slow motion at the hole
+      }
       var simDt = dt * scale;
       var steps = Math.max(1, Math.ceil(simDt / 0.008));
       var h = simDt / steps;
@@ -2175,7 +2387,11 @@
 
     // camera follow
     var targetAng, targetX, targetY, targetH;
-    if (state === "shot") {
+    if (cupFx.active) {
+      // right beside the hole, low, looking across the cup
+      targetAng = cupFx.camAng;
+      targetX = cupFx.camX; targetY = cupFx.camY; targetH = 1.3;
+    } else if (state === "shot") {
       var vx = rolling ? rollDir.x : vel.x, vy = rolling ? rollDir.y : vel.y;
       var sp = Math.hypot(vx, vy);
       targetAng = sp > 1 ? Math.atan2(vx, vy) : cam.ang;
@@ -2191,7 +2407,7 @@
       targetY = ball.y - Math.cos(aimAngle) * back2;
       targetH = onGreen ? 5 : 8;
     }
-    var k = 1 - Math.pow(0.0018, dt); // smoothing
+    var k = 1 - Math.pow(cupFx.active ? 0.00004 : 0.0018, dt); // smoothing (fast swoop to cup)
     var da = targetAng - cam.ang;
     while (da > Math.PI) da -= Math.PI * 2;
     while (da < -Math.PI) da += Math.PI * 2;
