@@ -7,17 +7,29 @@
 <link rel="icon" href="data:," />
 <title>ゴルフゲーム</title>
 <style>
+  /* 早朝のゴルフ場と、紙のヤードブック。
+     インク深緑 / 白紙 / 旗の赤 / 砂。印刷物の罫線と硬い影で統一する。 */
+  :root {
+    --ink: #0E3B24;
+    --ink-deep: #0A2E1C;
+    --paper: #F8FBF4;
+    --paper-dim: #EDF3E9;
+    --flag: #D7263D;
+    --sand: #E9D8A6;
+    --muted: #52705C;
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; height: 100%; }
   body {
     font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
-    background: linear-gradient(160deg, #0d3b24 0%, #14532d 55%, #0a2e1c 100%);
-    color: #123524;
+    background: var(--ink-deep);
+    color: var(--ink);
     overflow: hidden;
     overscroll-behavior: none;
   }
   button { font-family: inherit; cursor: pointer; }
   button:disabled { cursor: default; opacity: .45; }
+  button:focus-visible { outline: 3px solid var(--flag); outline-offset: 2px; }
 
   #app {
     position: relative;
@@ -26,43 +38,52 @@
     height: 100dvh;
     display: flex;
     flex-direction: column;
-    background: #eaf6ee;
-    box-shadow: 0 0 40px rgba(0,0,0,.45);
+    background: var(--paper);
+    box-shadow: 0 0 0 2px var(--ink), 0 0 44px rgba(0,0,0,.5);
     padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
   }
 
-  /* ---------- HUD ---------- */
+  /* ---------- HUD: 紙の帯 ---------- */
   #hud {
-    display: flex; align-items: center; gap: 5px;
-    padding: 8px;
-    background: linear-gradient(180deg, #14532d, #0f4426);
-    color: #fff;
+    display: flex; align-items: stretch; gap: 0;
+    padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    border-bottom: 2px solid var(--ink);
     flex: 0 0 auto;
   }
   #hud .hole-badge {
-    background: #f5c542; color: #3a2a00; font-weight: 800;
-    border-radius: 10px; padding: 4px 9px; line-height: 1.2; text-align: center;
+    background: var(--ink); color: var(--paper); font-weight: 800;
+    padding: 6px 11px 5px; line-height: 1.25; text-align: left;
     white-space: nowrap; flex: 0 0 auto;
+    border-right: 2px solid var(--ink);
+    box-shadow: inset 0 -4px 0 var(--flag);
   }
-  #hud .hole-badge .h { font-size: 14px; display: block; }
-  #hud .hole-badge .p { font-size: 10.5px; font-weight: 700; }
-  #hud .stat { text-align: center; min-width: 42px; }
-  #hud .stat .v { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
-  #hud .stat .k { font-size: 10px; opacity: .85; }
+  #hud .hole-badge .h { font-size: 15px; display: block; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+  #hud .hole-badge .p { font-size: 10.5px; font-weight: 700; color: var(--sand); font-variant-numeric: tabular-nums; }
+  #hud .stat {
+    text-align: center; min-width: 46px; padding: 6px 4px 4px;
+    border-right: 1px solid rgba(14,59,36,.28);
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  #hud .stat .v { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  #hud .stat .k { font-size: 10px; font-weight: 700; color: var(--muted); }
   #hud .spacer { flex: 1; }
   #windChip {
-    display: flex; align-items: center; gap: 6px;
-    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35);
-    border-radius: 999px; padding: 5px 9px 5px 6px; font-size: 12.5px; font-weight: 700;
-    white-space: nowrap;
+    display: flex; align-items: center; gap: 6px; align-self: center;
+    background: #fff; border: 1.5px solid var(--ink);
+    border-radius: 3px; padding: 4px 8px 4px 5px; margin-right: 8px;
+    font-size: 12.5px; font-weight: 800; white-space: nowrap;
+    box-shadow: 2px 2px 0 var(--ink);
+    font-variant-numeric: tabular-nums;
   }
   #windArrow {
     display: inline-flex; align-items: center; justify-content: center;
     width: 22px; height: 22px; border-radius: 50%;
-    background: #fff; color: #14532d; font-size: 14px; font-weight: 900;
+    background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 900;
     transition: transform .35s ease;
   }
-  #windText small { display: block; font-size: 9px; font-weight: 600; opacity: .85; line-height: 1; }
+  #windText small { display: block; font-size: 9px; font-weight: 700; color: var(--muted); line-height: 1.15; }
 
   /* ---------- Course view ---------- */
   #courseWrap {
@@ -70,157 +91,203 @@
     flex: 1 1 auto;
     min-height: 230px;
     touch-action: none;
-    background: #8fd0f5;
+    background: #A8C8DE;
   }
   #course { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #feedback {
     position: absolute; top: 40px; left: 10px;
-    background: rgba(10, 40, 24, .82); color: #fff;
-    border-radius: 12px; padding: 7px 12px;
+    background: var(--paper); color: var(--ink);
+    border: 1.5px solid var(--ink); border-radius: 3px;
+    box-shadow: 3px 3px 0 var(--ink);
+    padding: 7px 11px;
     font-size: 13px; font-weight: 700; line-height: 1.45;
     opacity: 0; transform: translateY(-4px);
     transition: opacity .25s ease, transform .25s ease;
     pointer-events: none; max-width: 72%;
   }
   #feedback.show { opacity: 1; transform: none; }
-  #feedback .curve { color: #ffd166; }
+  #feedback .curve { color: var(--flag); font-weight: 900; }
   #message {
     position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
     width: max-content; max-width: 94%;
-    background: rgba(255,255,255,.94); color: #14532d;
-    border-radius: 999px; padding: 7px 16px;
+    background: var(--paper); color: var(--ink);
+    border: 1.5px solid var(--ink); border-radius: 3px;
+    box-shadow: 3px 3px 0 var(--ink), inset 0 -3px 0 var(--flag);
+    padding: 7px 16px 9px;
     font-size: 14px; font-weight: 800; text-align: center;
-    box-shadow: 0 3px 12px rgba(0,0,0,.25);
     pointer-events: none;
+    font-variant-numeric: tabular-nums;
   }
   #aimHint {
     position: absolute; left: 10px; top: 10px;
-    font-size: 10px; font-weight: 700; color: rgba(255,255,255,.95);
-    background: rgba(10,40,24,.45); border-radius: 8px; padding: 3px 7px;
+    font-size: 10px; font-weight: 800; color: var(--ink);
+    background: rgba(248,251,244,.92);
+    border: 1px solid rgba(14,59,36,.55); border-radius: 2px;
+    padding: 3px 7px;
     pointer-events: none;
   }
 
-  /* ---------- Controls ---------- */
-  #controls { flex: 0 0 auto; padding: 8px 10px 4px; background: #eaf6ee; }
-  #clubs { display: flex; flex-wrap: wrap; gap: 6px; }
+  /* ---------- Controls: スコアカードのマス ---------- */
+  #controls {
+    flex: 0 0 auto; padding: 9px 10px 4px;
+    background: var(--paper);
+    border-top: 2px solid var(--ink);
+  }
+  #clubs { display: flex; flex-wrap: wrap; gap: 5px; }
   .club {
     flex: 1 1 0; min-width: 0; min-height: 48px;
-    border: 2px solid #b9d8c2; border-radius: 12px;
-    background: #fff; color: #14532d; padding: 4px 2px;
+    border: 1.5px solid var(--ink); border-radius: 3px;
+    background: #fff; color: var(--ink); padding: 4px 2px;
     line-height: 1.15;
+    box-shadow: 2px 2px 0 rgba(14,59,36,.35);
   }
-  .club .cn { display: block; font-size: 16px; font-weight: 900; }
-  .club .cd { display: block; font-size: 9.5px; font-weight: 700; color: #5b7d68; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .club.sel { background: #14532d; border-color: #14532d; color: #fff; box-shadow: 0 3px 10px rgba(20,83,45,.4); }
-  .club.sel .cd { color: #bfe6cc; }
+  .club .cn { display: block; font-size: 16px; font-weight: 900; letter-spacing: .02em; }
+  .club .cd { display: block; font-size: 9.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .club.sel {
+    background: var(--ink); color: var(--paper);
+    box-shadow: 2px 2px 0 rgba(14,59,36,.35), inset 0 -4px 0 var(--flag);
+  }
+  .club.sel .cd { color: var(--sand); }
 
   #aimRow {
-    display: flex; align-items: center; gap: 8px; margin-top: 8px;
+    display: flex; align-items: center; gap: 8px; margin-top: 9px;
   }
-  #lieInfo { flex: 1; font-size: 12.5px; font-weight: 700; color: #2c5a3e; line-height: 1.4; min-width: 0; }
-  #lieInfo b { color: #0f4426; }
-  #lieInfo .suggest { color: #b7791f; font-weight: 800; }
+  #lieInfo { flex: 1; font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.45; min-width: 0; font-variant-numeric: tabular-nums; }
+  #lieInfo b { color: var(--ink); }
+  #lieInfo .suggest { color: var(--flag); font-weight: 900; }
   .aimBtn {
     min-width: 50px; min-height: 44px; padding: 0 8px; flex: 0 0 auto;
-    border: 2px solid #14532d; border-radius: 12px;
-    background: #fff; color: #14532d; font-size: 15px; font-weight: 900;
+    border: 1.5px solid var(--ink); border-radius: 3px;
+    background: #fff; color: var(--ink); font-size: 15px; font-weight: 900;
+    box-shadow: 2px 2px 0 var(--ink);
   }
-  .aimBtn:active { background: #d9efdf; }
+  .aimBtn:active { background: var(--paper-dim); transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
   #aimReset { min-width: 44px; font-size: 17px; }
 
-  /* ---------- Swing pad ---------- */
+  /* ---------- Swing pad: 深緑の芝面 ---------- */
   #swingPad {
     position: relative; flex: 0 0 auto;
     height: clamp(185px, 27dvh, 245px);
-    margin: 6px 10px 10px;
-    border-radius: 20px;
+    margin: 7px 10px 10px;
+    border: 2px solid var(--ink);
+    border-radius: 5px;
     background:
-      radial-gradient(circle at 50% 50%, rgba(255,255,255,.16) 0 34%, rgba(255,255,255,0) 55%),
-      linear-gradient(180deg, #1d6b3d, #14532d);
-    box-shadow: inset 0 0 0 2px rgba(255,255,255,.25), 0 4px 14px rgba(20,83,45,.35);
+      repeating-linear-gradient(93deg, rgba(255,255,255,.028) 0 2px, rgba(0,0,0,0) 2px 5px),
+      repeating-linear-gradient(4deg, rgba(0,0,0,.05) 0 2px, rgba(0,0,0,0) 2px 6px),
+      radial-gradient(ellipse 90% 75% at 50% 42%, #2C6B43 0%, #1C5233 55%, #123E26 100%);
+    box-shadow: inset 0 0 0 1px rgba(248,251,244,.35), 4px 4px 0 rgba(14,59,36,.4);
     touch-action: none;
     user-select: none; -webkit-user-select: none;
     overflow: hidden;
   }
-  #swingPad.disabled { filter: saturate(.45) brightness(.88); }
+  #swingPad.disabled { filter: saturate(.5) brightness(.86); }
   #trace { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #padLabel {
-    position: absolute; left: 0; right: 0; top: 8px;
-    text-align: center; color: #fff; font-weight: 800; font-size: 14px;
-    text-shadow: 0 1px 4px rgba(0,0,0,.5); pointer-events: none; padding: 0 12px;
+    position: absolute; left: 0; right: 0; top: 9px;
+    text-align: center; color: var(--paper); font-weight: 800; font-size: 14px; line-height: 1.35;
+    text-shadow: 0 1px 3px rgba(6,32,19,.75); pointer-events: none; padding: 0 12px;
   }
   #padSub {
     position: absolute; left: 0; right: 0; bottom: 8px;
-    text-align: center; color: rgba(255,255,255,.85); font-size: 11px; font-weight: 700;
+    text-align: center; color: rgba(248,251,244,.88); font-size: min(11px, 2.75vw); font-weight: 700;
+    white-space: nowrap;
+    text-shadow: 0 1px 3px rgba(6,32,19,.75);
     pointer-events: none; padding: 0 12px;
   }
 
-  /* ---------- Overlays ---------- */
+  /* ---------- Overlays: 白紙のカード ---------- */
   .overlay {
     position: absolute; inset: 0; z-index: 20;
     display: flex; align-items: center; justify-content: center;
-    background: rgba(6, 32, 19, .62);
+    background: rgba(8, 38, 23, .68);
     padding: 18px;
   }
   .overlay[hidden] { display: none; }
   .card {
-    background: #fff; border-radius: 22px; padding: 24px 22px;
+    background: var(--paper);
+    border: 2px solid var(--ink); border-radius: 5px;
+    padding: 24px 22px 22px;
     width: 100%; max-width: 440px; max-height: 92dvh; overflow-y: auto;
-    box-shadow: 0 18px 50px rgba(0,0,0,.4);
+    box-shadow: 8px 8px 0 rgba(8,38,23,.85);
     text-align: center;
   }
-  .card h1 { margin: 0 0 4px; font-size: 30px; font-weight: 900; color: #0f4426; letter-spacing: .02em; }
-  .card h2 { margin: 0 0 6px; font-size: 26px; font-weight: 900; color: #0f4426; }
-  .card .sub { margin: 0 0 16px; color: #4c6b58; font-size: 13.5px; font-weight: 700; }
-  .howto { text-align: left; margin: 0 auto 14px; max-width: 360px; }
-  .howto .row { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
-  .howto .ico {
-    flex: 0 0 46px; width: 46px; height: 46px; border-radius: 14px;
-    background: #e3f3e8; display: flex; align-items: center; justify-content: center;
-    font-size: 22px;
+  .card h1 {
+    margin: 0 0 4px; font-size: 30px; font-weight: 900; color: var(--ink);
+    letter-spacing: .02em;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
   }
+  .card h2 {
+    margin: 0 0 6px; font-size: 26px; font-weight: 900; color: var(--ink);
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+  }
+  .flagMark { display: inline-flex; flex: 0 0 auto; }
+  .flagMark svg { display: block; }
+  .card .sub { margin: 0 0 16px; color: var(--muted); font-size: 13.5px; font-weight: 700; }
+  .howto { text-align: left; margin: 0 auto 14px; max-width: 360px; }
+  .howto .row {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 11px 0; margin: 0;
+    border-top: 1px solid rgba(14,59,36,.3);
+  }
+  .howto .row:first-child { border-top: 2px solid var(--ink); }
+  .howto .row:last-child { border-bottom: 1px solid rgba(14,59,36,.3); }
+  .howto .ico {
+    flex: 0 0 46px; width: 46px; height: 46px; border-radius: 3px;
+    background: #fff; border: 1.5px solid var(--ink);
+    box-shadow: 2px 2px 0 var(--ink);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .howto .ico svg { display: block; }
   .howto .ico .ring {
     width: 30px; height: 30px; border-radius: 50%;
-    border: 3px dashed #1d6b3d; position: relative;
+    border: 3px dashed var(--ink); position: relative;
   }
   .howto .ico .ring::after {
-    content: ""; position: absolute; top: -7px; left: 50%;
-    border: 5px solid transparent; border-right-color: #1d6b3d;
-    transform: translateX(-8px) rotate(-18deg);
+    content: ""; position: absolute; top: -8px; left: 50%;
+    border: 6px solid transparent; border-right-color: var(--flag);
+    transform: translateX(-10px) rotate(-18deg);
   }
-  .howto p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.55; color: #24402f; }
-  .howto p b { color: #0f4426; }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 18px; }
+  .howto p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.6; color: #24402F; }
+  .howto p b { color: var(--ink); font-weight: 900; }
+  .legend { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin: 14px 0 18px; }
   .legend span {
-    font-size: 11.5px; font-weight: 800; border-radius: 999px; padding: 4px 10px;
-    background: #eef6f0; color: #2c5a3e; border: 1px solid #cfe5d6;
+    font-size: 11.5px; font-weight: 800; border-radius: 2px; padding: 4px 9px;
+    background: #fff; color: var(--ink); border: 1px solid var(--ink);
+    font-variant-numeric: tabular-nums;
   }
   .bigBtn {
     display: block; width: 100%; min-height: 54px;
-    border: none; border-radius: 16px;
-    background: linear-gradient(180deg, #22a35a, #157347);
-    color: #fff; font-size: 18px; font-weight: 900;
-    box-shadow: 0 6px 18px rgba(21,115,71,.45);
+    border: 2px solid var(--ink); border-radius: 4px;
+    background: var(--flag);
+    color: #fff; font-size: 18px; font-weight: 900; letter-spacing: .03em;
+    box-shadow: 4px 4px 0 var(--ink);
   }
-  .bigBtn:active { transform: translateY(1px); }
-  .scoreName { font-size: 40px; font-weight: 900; color: #b7791f; margin: 2px 0; }
-  .scoreDetail { font-size: 15px; font-weight: 700; color: #33523f; margin-bottom: 18px; line-height: 1.6; }
-  table.scorecard { width: 100%; border-collapse: collapse; margin: 6px 0 16px; font-variant-numeric: tabular-nums; }
+  .bigBtn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+  .scoreName {
+    font-size: 40px; font-weight: 900; color: var(--ink); margin: 2px 0;
+    text-decoration: underline; text-decoration-color: var(--flag);
+    text-decoration-thickness: 5px; text-underline-offset: 7px;
+  }
+  .scoreDetail { font-size: 15px; font-weight: 700; color: #33523F; margin: 12px 0 18px; line-height: 1.65; font-variant-numeric: tabular-nums; }
+  table.scorecard { width: 100%; border-collapse: collapse; margin: 6px 0 16px; font-variant-numeric: tabular-nums; background: #fff; }
   table.scorecard th, table.scorecard td {
-    border: 1px solid #cfe5d6; padding: 8px 4px; font-size: 15px; font-weight: 700; color: #24402f;
+    border: 1px solid var(--ink); padding: 8px 4px; font-size: 15px; font-weight: 700; color: var(--ink);
   }
-  table.scorecard th { background: #14532d; color: #fff; font-size: 13px; }
-  table.scorecard td.total { background: #fdf3d7; font-weight: 900; }
-  .finalComment { font-size: 15px; font-weight: 800; color: #0f4426; margin-bottom: 18px; }
+  table.scorecard th { background: var(--ink); color: var(--paper); font-size: 13px; }
+  table.scorecard td.total { background: var(--sand); font-weight: 900; }
+  .finalComment { font-size: 15px; font-weight: 800; color: var(--ink); margin-bottom: 18px; line-height: 1.6; }
 
   @media (max-height: 640px) {
     #swingPad { height: 165px; }
     .club { min-height: 42px; }
     #courseWrap { min-height: 190px; }
   }
+  @media (prefers-reduced-motion: reduce) {
+    #feedback, #windArrow { transition: none; }
+  }
 </style>
 <link rel="manifest" href="manifest.webmanifest" />
-<meta name="theme-color" content="#14532d" />
+<meta name="theme-color" content="#0E3B24" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="ゴルフゲーム" />
@@ -268,7 +335,7 @@
   <!-- Start -->
   <div class="overlay" id="startOverlay">
     <div class="card">
-      <h1>⛳ ゴルフ 3ホール</h1>
+      <h1><span class="flagMark" aria-hidden="true"><svg width="44" height="37" viewBox="0 0 48 40"><ellipse cx="24" cy="34" rx="19" ry="5" fill="#7FAE67" stroke="#0E3B24" stroke-width="1.6"/><ellipse cx="24" cy="34" rx="4.5" ry="1.6" fill="#0E3B24"/><line x1="24" y1="34" x2="24" y2="4" stroke="#0E3B24" stroke-width="2.6" stroke-linecap="round"/><polygon points="24,4 43,9.5 24,16" fill="#D7263D" stroke="#0E3B24" stroke-width="1.6" stroke-linejoin="round"/></svg></span>ゴルフ 3ホール</h1>
       <p class="sub">少ない打数でカップインを目指そう</p>
       <div class="howto">
         <div class="row">
@@ -276,11 +343,11 @@
           <p><b>反時計回りに円をなぞって離す</b><br>大きく速いほどパワー。右寄り→スライス、左寄り→フック。横長→低い弾道（ラン多め）、縦長→高い弾道（止まりやすい）。</p>
         </div>
         <div class="row">
-          <div class="ico">🏌️</div>
+          <div class="ico"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><line x1="9" y1="4" x2="21" y2="24" stroke="#0E3B24" stroke-width="2.4" stroke-linecap="round"/><path d="M21 24 L27 25.5 L26.5 28.5 L19.5 27.5 Z" fill="#0E3B24"/><circle cx="12" cy="27" r="3" fill="#fff" stroke="#0E3B24" stroke-width="1.6"/><path d="M4 29 H28" stroke="#7FAE67" stroke-width="2.2" stroke-linecap="round"/></svg></div>
           <p><b>クラブと方向を選ぶ</b><br>方向は ◀ ▶ か画面の左右ドラッグ。</p>
         </div>
         <div class="row">
-          <div class="ico">🌬️</div>
+          <div class="ico"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" fill="none"><path d="M3 11 H19 a4.5 4.5 0 1 0 -4.5 -4.5" stroke="#0E3B24" stroke-width="2.4" stroke-linecap="round"/><path d="M3 18 H24 a4.5 4.5 0 1 1 -4.5 4.5" stroke="#D7263D" stroke-width="2.4" stroke-linecap="round"/><path d="M3 25 H14" stroke="#0E3B24" stroke-width="2.4" stroke-linecap="round"/></svg></div>
           <p><b>風・池・OB・バンカーあり</b><br>池とOBは＋1打で打ち直し。パターは下から上へ縦にラインを引いて離す。グリーンは段彩図で高さが色分けされ（濃い緑＝低い、黄色＝高い）、ボールは低い方へ曲がる。</p>
         </div>
       </div>
@@ -304,7 +371,7 @@
   <!-- Result -->
   <div class="overlay" id="resultOverlay" hidden>
     <div class="card">
-      <h2>🏆 ラウンド終了</h2>
+      <h2><span class="flagMark" aria-hidden="true"><svg width="34" height="28" viewBox="0 0 48 40"><ellipse cx="24" cy="34" rx="19" ry="5" fill="#7FAE67" stroke="#0E3B24" stroke-width="1.6"/><ellipse cx="24" cy="34" rx="4.5" ry="1.6" fill="#0E3B24"/><line x1="24" y1="34" x2="24" y2="4" stroke="#0E3B24" stroke-width="2.6" stroke-linecap="round"/><polygon points="24,4 43,9.5 24,16" fill="#D7263D" stroke="#0E3B24" stroke-width="1.6" stroke-linejoin="round"/></svg></span>ラウンド終了</h2>
       <p class="sub" id="resultSub"></p>
       <table class="scorecard" id="scoreTable"></table>
       <p class="finalComment" id="finalComment"></p>
@@ -1219,7 +1286,7 @@
       "<td class=\"total\">" + totalStrokes + "</td></tr>";
     $("scoreTable").innerHTML = html;
     $("finalComment").textContent =
-      d <= -3 ? "プロ級のラウンド！お見事です 🏌️" :
+      d <= -3 ? "プロ級のラウンド！お見事です" :
       d < 0 ? "アンダーパー！素晴らしいプレーでした" :
       d === 0 ? "イーブンパー！安定したラウンドでした" :
       d <= 3 ? "あと少しでパープレー。次はバーディーを狙おう" :
@@ -1330,7 +1397,7 @@
     vel = { x: 0, y: 0, z: 0 };
     state = "cupSink";
     setMessage("カップイン！");
-    var cols = ["#e63946", "#ffd166", "#ffffff", "#4cc9f0", "#80ed99"];
+    var cols = ["#D7263D", "#E9D8A6", "#F8FBF4", "#0E3B24", "#7FAE67"];
     for (var i = 0; i < 42; i++) {
       var ang = Math.random() * Math.PI * 2, spd = rand(0.6, 2.4);
       cupFx.particles.push({
@@ -1826,71 +1893,193 @@
     h._hypsoGeom.forEach(function (r) { drawPolysFill(r.polys, r.fill); });
   }
 
+  /* Deterministic hash for drawing texture. Math.random must
+     never be consumed by rendering: it would shift the random
+     sequence that generates the next hole. */
+  function hash01(a, b) {
+    var n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+    return n - Math.floor(n);
+  }
+  // begin a clipped world-polygon path (same near plane as drawPoly)
+  function pathWorld(pts) {
+    var camPts = pts.map(function (p) { return toCam(p[0], p[1], p[2] || 0); });
+    var clipped = [];
+    for (var i = 0; i < camPts.length; i++) {
+      var cur = camPts[i], nxt = camPts[(i + 1) % camPts.length];
+      var curIn = cur.d >= 1.6, nxtIn = nxt.d >= 1.6;
+      if (curIn) clipped.push(cur);
+      if (curIn !== nxtIn) {
+        var t = (1.6 - cur.d) / (nxt.d - cur.d);
+        clipped.push({ s: cur.s + (nxt.s - cur.s) * t, d: 1.6,
+                       z: cur.z + (nxt.z - cur.z) * t });
+      }
+    }
+    if (clipped.length < 3) return false;
+    ctx.beginPath();
+    clipped.forEach(function (c, i2) {
+      var p = projectC(c);
+      if (i2 === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    return true;
+  }
+  function drawWorldEllipse(e, fill, stroke, lineWidth) {
+    if (!pathWorld(ellipsePts(e, 40))) return;
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) {
+      ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth || 1.2; ctx.stroke();
+    }
+  }
+
   function drawScene(now) {
     var h = hole(), pin = h.pin;
-    // sky
-    var sky = ctx.createLinearGradient(0, 0, 0, horizonY() * 1.25);
-    sky.addColorStop(0, "#5db4ef"); sky.addColorStop(0.7, "#a8dcf7"); sky.addColorStop(1, "#e2f4fd");
+    var hz = horizonY();
+    // dawn sky: soft blue up top, pale gold at the horizon
+    var sky = ctx.createLinearGradient(0, 0, 0, hz * 1.15);
+    sky.addColorStop(0, "#6FA3C8");
+    sky.addColorStop(0.45, "#A9C7DB");
+    sky.addColorStop(0.78, "#E4D6AC");
+    sky.addColorStop(1, "#F6DFA8");
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, CW, horizonY() + 2);
-    // sun + clouds (slight parallax with camera angle)
+    ctx.fillRect(0, 0, CW, hz + 2);
     var par = -cam.ang * 120;
-    ctx.fillStyle = "rgba(255,236,160,.95)";
-    ctx.beginPath(); ctx.arc(CW * 0.82 + par * 0.3, CH * 0.10, 22, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,.92)";
-    [[0.16, 0.09, 34], [0.42, 0.05, 26], [0.64, 0.13, 30]].forEach(function (c) {
-      var cxp = ((c[0] * CW + par) % (CW + 140) + CW + 140) % (CW + 140) - 70;
+    // low morning sun with a warm glow (light comes from the right,
+    // so shadows fall to the left throughout the scene)
+    var sunX = CW * 0.71 + par * 0.3, sunY = CH * 0.105;
+    var glow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 95);
+    glow.addColorStop(0, "rgba(255,240,190,.95)");
+    glow.addColorStop(0.25, "rgba(255,226,160,.55)");
+    glow.addColorStop(1, "rgba(255,226,160,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(sunX, sunY, 95, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#FFF3C4";
+    ctx.beginPath(); ctx.arc(sunX, sunY, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    ctx.beginPath(); ctx.arc(sunX - 3, sunY - 4, 11, 0, Math.PI * 2); ctx.fill();
+    // clouds: clustered puffs, warm-lit tops over a grey-gold base
+    [[0.15, 0.085, 30], [0.40, 0.045, 22], [0.63, 0.125, 26]].forEach(function (c, ci) {
+      var cxp = ((c[0] * CW + par) % (CW + 160) + CW + 160) % (CW + 160) - 80;
       var cyp = c[1] * CH, r = c[2];
+      var puffs = [[0, 0, 1], [-0.72, 0.16, 0.66], [0.72, 0.14, 0.72],
+                   [-0.34, -0.3, 0.62], [0.36, -0.34, 0.58], [1.15, 0.3, 0.44],
+                   [-1.18, 0.32, 0.42]];
+      ctx.fillStyle = "rgba(196,178,158,.45)";
       ctx.beginPath();
-      ctx.ellipse(cxp, cyp, r, r * 0.36, 0, 0, Math.PI * 2);
-      ctx.ellipse(cxp + r * 0.55, cyp + 3, r * 0.7, r * 0.3, 0, 0, Math.PI * 2);
-      ctx.ellipse(cxp - r * 0.55, cyp + 4, r * 0.65, r * 0.28, 0, 0, Math.PI * 2);
+      puffs.forEach(function (p) {
+        ctx.ellipse(cxp + p[0] * r, cyp + p[1] * r + r * 0.22,
+                    r * p[2], r * p[2] * 0.52, 0, 0, Math.PI * 2);
+      });
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,250,238,.94)";
+      ctx.beginPath();
+      puffs.forEach(function (p) {
+        ctx.ellipse(cxp + p[0] * r, cyp + p[1] * r,
+                    r * p[2], r * p[2] * 0.55, 0, 0, Math.PI * 2);
+      });
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,236,196,.5)";
+      ctx.beginPath();
+      ctx.ellipse(cxp + r * 0.3, cyp - r * 0.32, r * 0.55, r * 0.2, 0, 0, Math.PI * 2);
       ctx.fill();
     });
-    // distant hills + tree line
-    ctx.fillStyle = "#7fb98e";
-    ctx.beginPath();
-    ctx.moveTo(0, horizonY() + 2);
-    for (var x = 0; x <= CW; x += 24) {
-      ctx.lineTo(x, horizonY() - 14 - Math.sin(x * 0.014 + 2) * 13 - Math.sin(x * 0.05) * 4);
+    // hills and tree line in three aerial-perspective layers:
+    // farther = paler and bluer
+    function hillLayer(base, amp, color, seed, bump) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(-4, hz + 3);
+      for (var x = -4; x <= CW + 4; x += 10) {
+        var y = hz - base
+          - Math.sin(x * 0.013 + seed) * amp
+          - Math.sin(x * 0.041 + seed * 2.7) * amp * 0.35
+          - (bump ? Math.abs(Math.sin(x * 0.16 + seed)) * bump : 0);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(CW + 4, hz + 3);
+      ctx.closePath(); ctx.fill();
     }
-    ctx.lineTo(CW, horizonY() + 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#2e7d4f";
-    ctx.beginPath();
-    ctx.moveTo(0, horizonY() + 3);
-    for (var x2 = 0; x2 <= CW; x2 += 14) {
-      ctx.lineTo(x2, horizonY() - 3 - Math.abs(Math.sin(x2 * 0.11)) * 9);
-    }
-    ctx.lineTo(CW, horizonY() + 3); ctx.closePath(); ctx.fill();
+    hillLayer(20, 13, "#9FB8A8", 2.0, 0);
+    hillLayer(9, 9, "#6E977A", 5.1, 2.5);
+    hillLayer(1, 4, "#406E4E", 1.3, 6);
 
-    // ground base (rough)
-    var gnd = ctx.createLinearGradient(0, horizonY(), 0, CH);
-    gnd.addColorStop(0, "#4c9a5f"); gnd.addColorStop(1, "#2f7a44");
+    // ground base (rough), desaturated deep green
+    var gnd = ctx.createLinearGradient(0, hz, 0, CH);
+    gnd.addColorStop(0, "#618F5E");
+    gnd.addColorStop(0.5, "#4A7A4E");
+    gnd.addColorStop(1, "#356340");
     ctx.fillStyle = gnd;
-    ctx.fillRect(0, horizonY(), CW, CH - horizonY());
+    ctx.fillRect(0, hz, CW, CH - hz);
+    // morning haze lying on the horizon
+    var haze = ctx.createLinearGradient(0, hz - 16, 0, hz + 34);
+    haze.addColorStop(0, "rgba(246,223,168,0)");
+    haze.addColorStop(0.45, "rgba(246,223,168,.34)");
+    haze.addColorStop(1, "rgba(246,223,168,0)");
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, hz - 16, CW, 50);
 
     var y0 = Math.max(-16, Math.min(ball.y, cam.y) - 26);
     var y1 = pin.y + 42;
 
-    // rough mowing bands (subtle, wide)
-    for (var by = Math.floor(y0 / 24) * 24; by < y1; by += 24) {
-      if (((by / 24) | 0) % 2 === 0) continue;
-      drawPoly([[-135, by], [135, by], [135, by + 24], [-135, by + 24]], "rgba(255,255,255,0.045)");
+    // rough texture: deterministic speckles in world space
+    ctx.lineCap = "round";
+    for (var gy = Math.floor(Math.max(-14, ball.y - 20) / 4) * 4;
+         gy < Math.min(y1, ball.y + 125); gy += 4) {
+      var gcx = centerX(clamp(gy, 0, pin.y));
+      for (var gx = gcx - 54; gx < gcx + 54; gx += 4) {
+        var jx = gx + (hash01(gx, gy) - 0.5) * 3.4;
+        var jy = gy + (hash01(gy, gx * 1.7) - 0.5) * 3.4;
+        var sp = project(jx, jy, 0);
+        if (!sp || sp.x < -6 || sp.x > CW + 6 || sp.y < hz || sp.y > CH + 4) continue;
+        if (surfaceAt(jx, jy) !== "rough") continue;
+        var sl = clamp(40 / sp.d, 1.2, 7);
+        var ang = hash01(jx * 3.1, jy * 2.3) * Math.PI;
+        ctx.strokeStyle = hash01(jy, jx) > 0.5
+          ? "rgba(20,52,30,.38)" : "rgba(214,230,170,.26)";
+        ctx.lineWidth = clamp(9 / sp.d, 0.7, 1.8);
+        ctx.beginPath();
+        ctx.moveTo(sp.x - Math.cos(ang) * sl * 0.5, sp.y - Math.sin(ang) * sl * 0.22);
+        ctx.lineTo(sp.x + Math.cos(ang) * sl * 0.5, sp.y + Math.sin(ang) * sl * 0.22);
+        ctx.stroke();
+      }
     }
 
-    // fairway with stripes
-    for (var fy = Math.floor(y0 / 12) * 12; fy < pin.y + 6; fy += 12) {
-      var ya = Math.max(fy, -12), yb = fy + 12;
+    // fairway: pale fringe band, then fine low-contrast mowing stripes
+    for (var fy = Math.floor(y0 / 6) * 6; fy < pin.y + 6; fy += 6) {
+      var ya = Math.max(fy, -12), yb = fy + 6;
       var ca = centerX(clamp(ya, 0, pin.y)), cb = centerX(clamp(yb, 0, pin.y));
       var ha = halfAt(clamp(ya, 0, pin.y)), hb = halfAt(clamp(yb, 0, pin.y));
-      var stripe = ((fy / 12) | 0) % 2 === 0;
+      drawPoly(
+        [[ca - ha - 1.6, ya], [ca + ha + 1.6, ya],
+         [cb + hb + 1.6, yb], [cb - hb - 1.6, yb]],
+        "#8FB573"
+      );
+      var stripe = ((fy / 6) | 0) % 2 === 0;
       drawPoly(
         [[ca - ha, ya], [ca + ha, ya], [cb + hb, yb], [cb - hb, yb]],
-        stripe ? "#5cb96e" : "#4fab61"
+        stripe ? "#79A963" : "#6E9F5B"
       );
     }
-    // tee box
-    drawPoly([[-7, -7], [7, -7], [7, 7], [-7, 7]], "#6cc67e");
+    // tee box: small, striped, with red tee markers
+    drawPoly([[-4.3, -4.3], [4.3, -4.3], [4.3, 4.3], [-4.3, 4.3]], "#8FB573");
+    drawPoly([[-3.7, -3.7], [3.7, -3.7], [3.7, 3.7], [-3.7, 3.7]], "#7FAE67");
+    for (var ty = -3.7; ty < 3.7; ty += 1.25) {
+      if ((((ty + 3.7) / 1.25) | 0) % 2 === 0) continue;
+      drawPoly([[-3.7, ty], [3.7, ty], [3.7, ty + 1.25], [-3.7, ty + 1.25]],
+               "rgba(255,255,255,.05)");
+    }
+    [-2.2, 2.2].forEach(function (mx2) {
+      var mp = project(mx2, 1.0, 0);
+      if (!mp) return;
+      var mr = clamp(38 / mp.d, 1.6, 4.2);
+      ctx.fillStyle = "rgba(10,40,24,.30)";
+      ctx.beginPath();
+      ctx.ellipse(mp.x - mr * 0.7, mp.y + mr * 0.3, mr * 1.15, mr * 0.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#D7263D";
+      ctx.beginPath(); ctx.arc(mp.x, mp.y - mr * 0.55, mr, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.55)";
+      ctx.beginPath(); ctx.arc(mp.x - mr * 0.3, mp.y - mr * 0.9, mr * 0.38, 0, Math.PI * 2); ctx.fill();
+    });
     // distance markers (100/150/200m to pin plates)
     [100, 150, 200].forEach(function (dm) {
       var my = pin.y - dm;
@@ -1899,30 +2088,81 @@
       var p = project(mx, my, 0);
       if (!p || p.d > 260) return;
       var s = clamp(focal() / p.d, 0.4, 7);
-      ctx.fillStyle = dm === 100 ? "#d64545" : dm === 150 ? "#f5f5f5" : "#3a6fd8";
-      ctx.beginPath(); ctx.ellipse(p.x, p.y, 1.1 * s, 0.45 * s, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = dm === 100 ? "#C22E3E" : dm === 150 ? "#F8FBF4" : "#3E6396";
+      ctx.strokeStyle = "rgba(14,59,36,.65)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 1.1 * s, 0.45 * s, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
     });
 
-    // ponds
+    // ponds: wet shore, sky-reflecting water, fine ripples
     h.ponds.forEach(function (e) {
-      drawPoly(ellipsePts({ x: e.x, y: e.y, rx: e.rx + 1.6, ry: e.ry + 1.6 }), "#c9b078");
-      drawPoly(ellipsePts(e), "#2f8fd0");
-      drawPoly(ellipsePts({ x: e.x - e.rx * 0.22, y: e.y + e.ry * 0.18, rx: e.rx * 0.55, ry: e.ry * 0.5 }),
-        "rgba(255,255,255,0.20)");
+      drawWorldEllipse({ x: e.x, y: e.y, rx: e.rx + 1.9, ry: e.ry + 1.9 }, "#7C6F4E");
+      drawWorldEllipse({ x: e.x, y: e.y, rx: e.rx + 0.8, ry: e.ry + 0.8 }, "#C4B184");
+      var pc = project(e.x, e.y, 0);
+      var water = "#4E86A8";
+      if (pc) {
+        var ryS = Math.max(6, e.ry * focal() / pc.d * 0.32);
+        var wg = ctx.createLinearGradient(0, pc.y - ryS, 0, pc.y + ryS);
+        wg.addColorStop(0, "#C7DEE8");
+        wg.addColorStop(0.4, "#7FAEC4");
+        wg.addColorStop(1, "#356A8C");
+        water = wg;
+      }
+      drawWorldEllipse(e, water, "rgba(20,52,66,.55)", 1.2);
+      [0.78, 0.56, 0.34].forEach(function (k, ri) {
+        drawWorldEllipse(
+          { x: e.x + (ri - 1) * e.rx * 0.09, y: e.y + e.ry * 0.05,
+            rx: e.rx * k, ry: e.ry * k },
+          null, "rgba(255,255,255," + (0.34 - ri * 0.07) + ")", 1.1);
+      });
+      // sun glint on the right side of the water
+      drawWorldEllipse(
+        { x: e.x + e.rx * 0.34, y: e.y + e.ry * 0.22,
+          rx: e.rx * 0.3, ry: e.ry * 0.2 },
+        "rgba(255,240,196,.38)");
     });
-    // green: flat fringe, then the hypsometric tint
-    drawPoly(ellipsePts({ x: pin.x, y: pin.y, rx: h.greenRx + 2.5, ry: h.greenRy + 2.5 }), "#57b368");
+    // green: fringe, then the approved hypsometric tint (unchanged)
+    drawPoly(ellipsePts({ x: pin.x, y: pin.y, rx: h.greenRx + 2.5, ry: h.greenRy + 2.5 }), "#86B96E");
     drawGreenHypso(h);
     // the cup itself: pale rim + dark hole (big in close-up)
     drawPoly(ellipsePts({ x: pin.x, y: pin.y, rx: 0.44, ry: 0.44 }, 40),
              "rgba(255,255,255,.75)");
     drawPoly(ellipsePts({ x: pin.x, y: pin.y, rx: 0.36, ry: 0.36 }, 40),
              "#0e2417");
-    // bunkers
+    // bunkers: grass lip, raked sand with arc lines and inner shade
     h.bunkers.forEach(function (e) {
-      drawPoly(ellipsePts({ x: e.x, y: e.y, rx: e.rx + 1.2, ry: e.ry + 1.2 }), "#d9c184");
-      drawPoly(ellipsePts(e), "#f0dcab");
-      drawPoly(ellipsePts({ x: e.x, y: e.y, rx: e.rx * 0.62, ry: e.ry * 0.62 }), "#e6cf96");
+      drawWorldEllipse({ x: e.x, y: e.y, rx: e.rx + 1.3, ry: e.ry + 1.3 }, "#5E8A52");
+      var pc = project(e.x, e.y, 0);
+      var sand = "#E9D8A6";
+      if (pc) {
+        var ryS = Math.max(5, e.ry * focal() / pc.d * 0.32);
+        var sg = ctx.createLinearGradient(0, pc.y - ryS, 0, pc.y + ryS);
+        sg.addColorStop(0, "#DCC48E");
+        sg.addColorStop(0.55, "#EFE0B8");
+        sg.addColorStop(1, "#E9D8A6");
+        sand = sg;
+      }
+      drawWorldEllipse(e, sand, "rgba(122,96,52,.6)", 1.2);
+      [0.8, 0.58, 0.36].forEach(function (k, ki) {
+        drawWorldEllipse(
+          { x: e.x + (hash01(e.x, ki * 3) - 0.5) * e.rx * 0.4,
+            y: e.y + (hash01(e.y, ki * 5) - 0.5) * e.ry * 0.4,
+            rx: e.rx * k, ry: e.ry * k },
+          null, "rgba(160,130,80,.24)", 1.1);
+      });
+      for (var si = 0; si < 14; si++) {
+        var sa = hash01(e.x * 2 + si, e.y) * Math.PI * 2;
+        var sr = Math.sqrt(hash01(si, e.y * 2)) * 0.85;
+        var spp = project(e.x + Math.cos(sa) * e.rx * sr,
+                          e.y + Math.sin(sa) * e.ry * sr, 0);
+        if (!spp) continue;
+        ctx.fillStyle = si % 2 ? "rgba(160,130,80,.35)" : "rgba(255,250,230,.5)";
+        ctx.beginPath();
+        ctx.arc(spp.x, spp.y, clamp(14 / spp.d, 0.7, 2), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawWorldEllipse({ x: e.x, y: e.y + e.ry * 0.1, rx: e.rx * 0.94, ry: e.ry * 0.9 },
+                       null, "rgba(122,96,52,.28)", 3);
     });
 
     // aim guide dots
@@ -1934,10 +2174,11 @@
         var ax = ball.x + d.x * ad, ay = ball.y + d.y * ad;
         var p2 = project(ax, ay, 0.12);
         if (!p2) continue;
-        var rr = clamp(120 / p2.d, 1.6, 5.5) * (1 - ad / (maxD * 1.6));
-        ctx.fillStyle = "rgba(255,255,255," + clamp(0.95 - ad / maxD * 0.55, 0.25, 0.95) + ")";
-        ctx.strokeStyle = "rgba(20,83,45,.55)"; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(p2.x, p2.y, Math.max(1.4, rr), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        var rr = clamp(88 / p2.d, 1.3, 4.4) * (1 - ad / (maxD * 1.7));
+        ctx.fillStyle = "rgba(248,251,244," + clamp(0.95 - ad / maxD * 0.5, 0.3, 0.95) + ")";
+        ctx.strokeStyle = "rgba(14,59,36,.6)"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(p2.x, p2.y, Math.max(1.2, rr), 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
       }
     }
 
@@ -1954,16 +2195,31 @@
         if (!base || !top) return;
         ctx.globalAlpha = 1 - cupFx.lift;
         var s2 = clamp(focal() / base.d, 0.5, 26);
-        ctx.fillStyle = "rgba(0,0,0,.35)";
-        ctx.beginPath(); ctx.ellipse(base.x, base.y, 0.55 * s2 * 0.28 + 1.2, 0.22 * s2 * 0.28 + 0.6, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(1.2, 0.09 * s2);
+        ctx.fillStyle = "rgba(10,40,24,.32)";
+        ctx.beginPath();
+        ctx.ellipse(base.x - 0.5 * s2 * 0.28, base.y, 0.62 * s2 * 0.28 + 1.2,
+                    0.2 * s2 * 0.28 + 0.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(14,59,36,.45)";
+        ctx.lineWidth = Math.max(1.6, 0.12 * s2);
+        ctx.beginPath(); ctx.moveTo(base.x + 1, base.y); ctx.lineTo(top.x + 1, top.y); ctx.stroke();
+        ctx.strokeStyle = "#F8FBF4"; ctx.lineWidth = Math.max(1.2, 0.09 * s2);
         ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
         var wave = Math.sin(now / 260) * 0.16 * s2;
-        ctx.fillStyle = "#e63946";
+        var fw = 1.25 * s2 * 0.42, fh = 0.62 * s2 * 0.42;
+        ctx.fillStyle = "#D7263D";
         ctx.beginPath();
         ctx.moveTo(top.x, top.y);
-        ctx.lineTo(top.x + 1.25 * s2 * 0.42, top.y + 0.32 * s2 * 0.42 + wave * 0.4);
-        ctx.lineTo(top.x, top.y + 0.62 * s2 * 0.42);
+        ctx.quadraticCurveTo(top.x + fw * 0.55, top.y + fh * 0.28 + wave * 0.5,
+                             top.x + fw, top.y + fh * 0.52 + wave * 0.4);
+        ctx.quadraticCurveTo(top.x + fw * 0.5, top.y + fh * 0.72 + wave * 0.25,
+                             top.x, top.y + fh);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "rgba(120,10,28,.45)";
+        ctx.beginPath();
+        ctx.moveTo(top.x + fw * 0.42, top.y + fh * 0.2 + wave * 0.3);
+        ctx.lineTo(top.x + fw * 0.62, top.y + fh * 0.38 + wave * 0.38);
+        ctx.lineTo(top.x + fw * 0.42, top.y + fh * 0.62 + wave * 0.2);
         ctx.closePath(); ctx.fill();
         ctx.globalAlpha = 1;
       } else {
@@ -1971,45 +2227,198 @@
         var bp = project(t.x, t.y, 0);
         if (!bp) return;
         var sc = focal() / bp.d;
-        var trunkH = t.h * 0.55 * sc, canR = t.r * sc, canY = bp.y - t.h * 0.78 * sc;
-        ctx.fillStyle = "rgba(0,0,0,.18)";
-        ctx.beginPath(); ctx.ellipse(bp.x + canR * 0.25, bp.y, canR * 0.85, canR * 0.22, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#6b4a2b"; ctx.lineWidth = Math.max(1, 0.32 * sc);
-        ctx.beginPath(); ctx.moveTo(bp.x, bp.y); ctx.lineTo(bp.x, bp.y - trunkH); ctx.stroke();
-        var greens = ["#1f6b3a", "#267a42", "#2c8a4b", "#1a5c33"];
-        ctx.fillStyle = greens[Math.floor(t.tone * 4) % 4];
-        ctx.beginPath(); ctx.arc(bp.x, canY, canR, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(bp.x - canR * 0.55, canY + canR * 0.32, canR * 0.68, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(bp.x + canR * 0.55, canY + canR * 0.3, canR * 0.72, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "rgba(255,255,255,.13)";
-        ctx.beginPath(); ctx.arc(bp.x - canR * 0.3, canY - canR * 0.35, canR * 0.5, 0, Math.PI * 2); ctx.fill();
+        var trunkH = t.h * 0.55 * sc, canR = t.r * sc;
+        var canY = bp.y - t.h * 0.79 * sc;
+        // palette by distance: aerial perspective
+        var pal = bp.d < 75
+          ? ["#1E4630", "#2B5C3B", "#4E7F4C", "#7D9B57"]
+          : bp.d < 170
+            ? ["#335C42", "#406E4C", "#5E8A5C", "#8AA468"]
+            : ["#4E7260", "#5C8268", "#76966F", "#9DB07E"];
+        if (t.tone > 0.72) pal = [pal[0], pal[2], pal[2], pal[3]];
+        // long morning shadow, falling left away from the sun
+        ctx.fillStyle = "rgba(10,40,24,.16)";
+        ctx.beginPath();
+        ctx.ellipse(bp.x - canR * 0.55, bp.y, canR * 1.0, canR * 0.16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // tapered trunk with a lit edge, plus branches into the canopy
+        var tw = Math.max(1.4, 0.2 * sc);
+        ctx.fillStyle = "#4A3826";
+        ctx.beginPath();
+        ctx.moveTo(bp.x - tw, bp.y);
+        ctx.lineTo(bp.x - tw * 0.42, bp.y - trunkH);
+        ctx.lineTo(bp.x + tw * 0.42, bp.y - trunkH);
+        ctx.lineTo(bp.x + tw, bp.y);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "rgba(214,178,128,.65)";
+        ctx.lineWidth = Math.max(0.8, tw * 0.4);
+        ctx.beginPath();
+        ctx.moveTo(bp.x + tw * 0.55, bp.y);
+        ctx.lineTo(bp.x + tw * 0.3, bp.y - trunkH);
+        ctx.stroke();
+        ctx.strokeStyle = "#3E2F20";
+        ctx.lineWidth = Math.max(0.8, 0.09 * sc);
+        [[-0.55, -0.5], [0.55, -0.52], [0.05, -0.85]].forEach(function (br) {
+          ctx.beginPath();
+          ctx.moveTo(bp.x, bp.y - trunkH * 0.92);
+          ctx.lineTo(bp.x + br[0] * canR, canY + br[1] * canR * 0.4);
+          ctx.stroke();
+        });
+        // canopy: clustered leaf masses, shaded base, lit crown
+        var clusters = [[0, 0, 1], [-0.62, 0.3, 0.72], [0.62, 0.28, 0.76],
+                        [-0.38, -0.42, 0.66], [0.4, -0.46, 0.7], [0, -0.66, 0.62],
+                        [-0.88, 0.58, 0.5], [0.9, 0.56, 0.54]];
+        function clusterPass(color, dx, dy, shrink, only) {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          clusters.forEach(function (c, ci2) {
+            if (only && only.indexOf(ci2) < 0) return;
+            var jx = (hash01(t.x * 3 + ci2, t.y) - 0.5) * 0.16 * canR;
+            var jy = (hash01(t.y * 2 + ci2, t.x) - 0.5) * 0.14 * canR;
+            ctx.arc(bp.x + c[0] * canR + jx + dx, canY + c[1] * canR + jy + dy,
+                    c[2] * canR * shrink, 0, Math.PI * 2);
+          });
+          ctx.fill();
+        }
+        clusterPass(pal[0], -canR * 0.06, canR * 0.1, 1.0, null);
+        clusterPass(pal[1], 0, 0, 0.96, null);
+        clusterPass(pal[2], canR * 0.1, -canR * 0.14, 0.78, [0, 2, 3, 4, 5, 7]);
+        clusterPass(pal[3], canR * 0.2, -canR * 0.3, 0.5, [4, 5, 2]);
+        // leaf-cluster detail so a near canopy is not a flat blob
+        if (canR > 34) {
+          for (var li = 0; li < 44; li++) {
+            var la = hash01(t.x * 5 + li, t.y * 3) * Math.PI * 2;
+            var lr = Math.sqrt(hash01(li * 3, t.x)) * 0.92;
+            var lx = bp.x + Math.cos(la) * lr * canR * 1.05;
+            var ly = canY + Math.sin(la) * lr * canR * 0.78;
+            ctx.fillStyle = lx > bp.x
+              ? "rgba(125,155,87,.20)" : "rgba(14,44,26,.17)";
+            ctx.beginPath();
+            ctx.arc(lx, ly, canR * (0.035 + hash01(li, t.y) * 0.045), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        // warm flecks where the low sun catches leaves
+        ctx.fillStyle = "rgba(246,223,168,.4)";
+        for (var fi = 0; fi < 5; fi++) {
+          var fa = hash01(t.x + fi * 7, t.y * 3) * Math.PI * 2;
+          var fr = (0.35 + hash01(fi, t.x) * 0.55) * canR;
+          ctx.beginPath();
+          ctx.arc(bp.x + Math.abs(Math.cos(fa)) * fr, canY - Math.abs(Math.sin(fa)) * fr * 0.7,
+                  Math.max(0.8, canR * 0.07), 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     });
 
-    // golfer (aim state)
+    // golfer (aim state): filled silhouette figure at address,
+    // white shirt, dark trousers, red cap, club down to the ball
     if (state === "aim") {
       var gd = aimDir(), gr = { x: gd.y, y: -gd.x };
       var gx = ball.x - gr.x * 1.15 - gd.x * 0.25, gy = ball.y - gr.y * 1.15 - gd.y * 0.25;
       var gp = project(gx, gy, 0), bp2 = project(ball.x, ball.y, 0);
       if (gp && bp2) {
         var gs = clamp(focal() / gp.d, 2, 30); // px per meter
-        var hipY = gp.y - 0.95 * gs, shY = gp.y - 1.45 * gs, headY = gp.y - 1.72 * gs;
-        ctx.strokeStyle = "#1d3557"; ctx.lineWidth = Math.max(2, 0.13 * gs); ctx.lineCap = "round";
-        ctx.beginPath(); // legs
-        ctx.moveTo(gp.x, hipY); ctx.lineTo(gp.x - 0.22 * gs, gp.y);
-        ctx.moveTo(gp.x, hipY); ctx.lineTo(gp.x + 0.24 * gs, gp.y);
-        ctx.stroke();
-        ctx.strokeStyle = "#e63946"; ctx.lineWidth = Math.max(2.5, 0.17 * gs);
-        ctx.beginPath(); ctx.moveTo(gp.x, hipY); ctx.lineTo(gp.x + 0.06 * gs, shY); ctx.stroke();
-        ctx.strokeStyle = "#f2c49b"; ctx.lineWidth = Math.max(2, 0.11 * gs);
-        var handX = gp.x + (bp2.x - gp.x) * 0.45, handY = shY + (bp2.y - shY) * 0.42;
-        ctx.beginPath(); ctx.moveTo(gp.x + 0.06 * gs, shY); ctx.lineTo(handX, handY); ctx.stroke();
-        ctx.strokeStyle = "#444"; ctx.lineWidth = Math.max(1.4, 0.05 * gs);
-        ctx.beginPath(); ctx.moveTo(handX, handY); ctx.lineTo(bp2.x, bp2.y - 2); ctx.stroke();
-        ctx.fillStyle = "#f2c49b";
-        ctx.beginPath(); ctx.arc(gp.x + 0.08 * gs, headY, 0.17 * gs, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#ffffff"; // cap
-        ctx.beginPath(); ctx.arc(gp.x + 0.08 * gs, headY - 0.03 * gs, 0.18 * gs, Math.PI, Math.PI * 2); ctx.fill();
+        function G(dx, dy) { return [gp.x + dx * gs, gp.y + dy * gs]; }
+        // morning shadow stretching left
+        ctx.fillStyle = "rgba(10,40,24,.28)";
+        ctx.beginPath();
+        ctx.ellipse(gp.x - 0.42 * gs, gp.y + 0.03 * gs, 0.78 * gs, 0.15 * gs, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        // legs: ink under-stroke gives the silhouette its edge
+        function leg(hip, knee, ankle, color) {
+          [[0.21, "rgba(10,40,24,.55)"], [0.165, color]].forEach(function (pass) {
+            ctx.strokeStyle = pass[1];
+            ctx.lineWidth = Math.max(1.6, pass[0] * gs);
+            ctx.beginPath();
+            var a = G(hip[0], hip[1]), b = G(knee[0], knee[1]), c = G(ankle[0], ankle[1]);
+            ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]);
+            ctx.stroke();
+          });
+        }
+        leg([-0.07, -0.9], [-0.2, -0.47], [-0.31, -0.07], "#1B2E40");
+        leg([0.09, -0.9], [0.17, -0.48], [0.25, -0.07], "#27435C");
+        // shoes
+        [[-0.31], [0.25]].forEach(function (s3) {
+          var scp = G(s3[0] + 0.04, -0.045);
+          ctx.fillStyle = "#F8FBF4";
+          ctx.strokeStyle = "rgba(14,59,36,.6)"; ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(scp[0], scp[1], 0.15 * gs, 0.055 * gs, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+        });
+        // hips and torso, leaning over the ball
+        ctx.beginPath();
+        [[-0.17, -0.98], [0.17, -0.98], [0.15, -0.8], [-0.15, -0.8]].forEach(function (p, i3) {
+          var q = G(p[0], p[1]);
+          if (i3 === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+        });
+        ctx.closePath(); ctx.fillStyle = "#22384A"; ctx.fill();
+        ctx.beginPath();
+        [[-0.19, -1.36], [0.13, -1.46], [0.24, -1.34], [0.17, -0.92],
+         [-0.16, -0.92], [-0.22, -1.18]].forEach(function (p, i3) {
+          var q = G(p[0], p[1]);
+          if (i3 === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+        });
+        ctx.closePath();
+        ctx.fillStyle = "#F8FBF4"; ctx.fill();
+        ctx.strokeStyle = "rgba(14,59,36,.5)"; ctx.lineWidth = 1.1; ctx.stroke();
+        // shirt shading on the side away from the sun
+        ctx.beginPath();
+        [[-0.19, -1.36], [-0.05, -1.42], [-0.02, -0.92], [-0.16, -0.92],
+         [-0.22, -1.18]].forEach(function (p, i3) {
+          var q = G(p[0], p[1]);
+          if (i3 === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]);
+        });
+        ctx.closePath(); ctx.fillStyle = "rgba(14,59,36,.14)"; ctx.fill();
+        // arms down to the grip
+        var hand = G(0.54, -0.84);
+        function arm(shoulder, elbow, sleeve, skin) {
+          var a = G(shoulder[0], shoulder[1]), b = G(elbow[0], elbow[1]);
+          ctx.strokeStyle = sleeve;
+          ctx.lineWidth = Math.max(1.8, 0.15 * gs);
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+          ctx.strokeStyle = skin;
+          ctx.lineWidth = Math.max(1.5, 0.11 * gs);
+          ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(hand[0], hand[1]); ctx.stroke();
+        }
+        arm([0.02, -1.38], [0.3, -1.12], "#DCE8DC", "#D9A678");
+        arm([0.16, -1.36], [0.4, -1.1], "#F8FBF4", "#F2C49B");
+        // club shaft and head
+        ctx.strokeStyle = "#2B2B2B";
+        ctx.lineWidth = Math.max(1.4, 0.045 * gs);
+        ctx.beginPath(); ctx.moveTo(hand[0], hand[1]);
+        ctx.lineTo(bp2.x, bp2.y - 1); ctx.stroke();
+        ctx.fillStyle = "#3A3A3A";
+        ctx.beginPath();
+        ctx.ellipse(bp2.x - 0.05 * gs, bp2.y - 0.03 * gs,
+                    Math.max(1.6, 0.09 * gs), Math.max(1.1, 0.05 * gs),
+                    -0.4, 0, Math.PI * 2);
+        ctx.fill();
+        // hands
+        ctx.fillStyle = "#F2C49B";
+        ctx.beginPath(); ctx.arc(hand[0], hand[1], Math.max(1.6, 0.075 * gs), 0, Math.PI * 2); ctx.fill();
+        // neck, head, red cap with brim toward the ball
+        var neck = G(0.1, -1.47);
+        ctx.fillStyle = "#E8B98C";
+        ctx.fillRect(neck[0] - 0.055 * gs, neck[1] - 0.1 * gs, 0.11 * gs, 0.14 * gs);
+        var head = G(0.13, -1.62);
+        ctx.fillStyle = "#F2C49B";
+        ctx.beginPath(); ctx.arc(head[0], head[1], 0.155 * gs, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(160,100,60,.35)";
+        ctx.beginPath();
+        ctx.arc(head[0] - 0.05 * gs, head[1] + 0.03 * gs, 0.12 * gs,
+                Math.PI * 0.4, Math.PI * 1.15);
+        ctx.lineTo(head[0], head[1]); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#D7263D";
+        ctx.beginPath();
+        ctx.arc(head[0], head[1] - 0.03 * gs, 0.165 * gs, Math.PI * 1.02, Math.PI * 2.05);
+        ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        var brimA = G(0.13, -1.68), brimB = G(0.42, -1.63), brimC = G(0.14, -1.6);
+        ctx.moveTo(brimA[0], brimA[1]); ctx.lineTo(brimB[0], brimB[1]);
+        ctx.lineTo(brimC[0], brimC[1]); ctx.closePath(); ctx.fill();
       }
     }
 
@@ -2029,24 +2438,35 @@
     var closeUp = cupFx.active;
     if (shadow) {
       var shR = (closeUp ? clamp(0.17 * focal() / shadow.d, 5, 52)
-                         : clamp(150 / shadow.d, 2.5, 10)) *
+                         : clamp(80 / shadow.d, 2.0, 5.4)) *
                 clamp(1 - ball.z / 60, 0.45, 1);
-      ctx.fillStyle = "rgba(0,0,0,.30)";
-      ctx.beginPath(); ctx.ellipse(shadow.x, shadow.y, shR, shR * 0.38, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(10,40,24,.32)";
+      ctx.beginPath();
+      ctx.ellipse(shadow.x - shR * 0.65, shadow.y + shR * 0.18,
+                  shR * 1.15, shR * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
     if (bp3) {
       var br = closeUp ? clamp(0.17 * focal() / bp3.d, 5, 52)
-                       : clamp(150 / bp3.d, 2.6, 10);
+                       : clamp(80 / bp3.d, 2.1, 5.4);
       var dropP = cupFx.mode === "sink" ? clamp((sinkP - 0.42) / 0.58, 0, 1) : 0;
       dropP = dropP * dropP * (3 - 2 * dropP);
       var hopOff = 4 * cupFx.hop * (1 - cupFx.hop) * br * 0.95;
       var bcx = bp3.x, bcy = bp3.y - hopOff + dropP * br * 1.05;
       var brr = br * (1 - 0.5 * dropP);
       var grad = ctx.createRadialGradient(bcx - brr * 0.35, bcy - brr * 0.4, brr * 0.15, bcx, bcy, brr);
-      grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.75, "#f1f5f2"); grad.addColorStop(1, "#b9c6bd");
+      grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.75, "#F1F5F2"); grad.addColorStop(1, "#AFC0B2");
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(bcx, bcy, brr, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "rgba(90,110,95,.5)"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = "rgba(60,85,70,.65)"; ctx.lineWidth = 1; ctx.stroke();
+      if (brr > 4) { // a hint of dimples at close range
+        ctx.fillStyle = "rgba(120,140,125,.4)";
+        [[-0.3, 0.1], [0.25, -0.2], [0.05, 0.38]].forEach(function (dp) {
+          ctx.beginPath();
+          ctx.arc(bcx + dp[0] * brr, bcy + dp[1] * brr, brr * 0.11, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
       if (dropP > 0) {
         // front edge of the hole swallows the lower half
         var cupScr = project(pin.x, pin.y, 0);
@@ -2093,6 +2513,7 @@
     if (!cupFx.active) drawMinimap();
   }
 
+  /* Minimap as a yardage-book sketch: white paper, ink lines. */
   function drawMinimap() {
     var w = 58, mh = Math.min(150, CH * 0.44);
     var x0 = CW - w - 10, y0 = 10;
@@ -2101,33 +2522,73 @@
     function mx(wx) { return clamp(x0 + (wx - h.mapMinX) * xScale, x0 + 2, x0 + w - 2); }
     function my(wy) { return y0 + mh - 8 - (wy + 12) / (pin.y + 44) * (mh - 16); }
     ctx.save();
-    ctx.fillStyle = "rgba(10,40,24,.55)";
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x0, y0, w, mh, 10); else ctx.rect(x0, y0, w, mh);
-    ctx.fill();
-    // fairway
-    ctx.strokeStyle = "#7ed491"; ctx.lineWidth = clamp(28 * xScale, 5, 10); ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.beginPath();
-    for (var y = 0; y <= pin.y; y += 14) {
-      var px = mx(centerX(y)), py = my(y);
-      if (y === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    // hard print shadow, then the paper
+    ctx.fillStyle = "rgba(14,59,36,.85)";
+    ctx.beginPath(); ctx.rect(x0 + 3, y0 + 3, w, mh); ctx.fill();
+    ctx.fillStyle = "rgba(248,251,244,.95)";
+    ctx.strokeStyle = "#0E3B24"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.rect(x0, y0, w, mh); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.rect(x0 + 1, y0 + 1, w - 2, mh - 2); ctx.clip();
+    // faint yardage gridlines every 100m
+    ctx.strokeStyle = "rgba(14,59,36,.18)"; ctx.lineWidth = 1;
+    for (var gy2 = 100; gy2 < pin.y; gy2 += 100) {
+      ctx.beginPath();
+      ctx.moveTo(x0 + 3, my(gy2)); ctx.lineTo(x0 + w - 3, my(gy2));
+      ctx.stroke();
     }
-    ctx.stroke();
+    // fairway: ink-edged ribbon of muted green
+    function fairwayPath() {
+      ctx.beginPath();
+      for (var y = 0; y <= pin.y; y += 14) {
+        var px = mx(centerX(y)), py = my(y);
+        if (y === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+    }
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = "#0E3B24";
+    ctx.lineWidth = clamp(28 * xScale, 5, 10) + 2.4;
+    fairwayPath(); ctx.stroke();
+    ctx.strokeStyle = "#7FAE67";
+    ctx.lineWidth = clamp(28 * xScale, 5, 10);
+    fairwayPath(); ctx.stroke();
     h.ponds.forEach(function (e) {
-      ctx.fillStyle = "#4db2e8";
-      ctx.beginPath(); ctx.ellipse(mx(e.x), my(e.y), Math.max(2.5, e.rx * xScale), Math.max(2.5, e.ry / (pin.y + 44) * mh), 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#7FAEC4";
+      ctx.strokeStyle = "#0E3B24"; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(mx(e.x), my(e.y), Math.max(2.5, e.rx * xScale),
+                  Math.max(2.5, e.ry / (pin.y + 44) * mh), 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
     });
     h.bunkers.forEach(function (e) {
-      ctx.fillStyle = "#f0dcab";
-      ctx.beginPath(); ctx.ellipse(mx(e.x), my(e.y), Math.max(2.2, e.rx * xScale), Math.max(2.2, e.ry / (pin.y + 44) * mh), 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#E9D8A6";
+      ctx.strokeStyle = "#0E3B24"; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(mx(e.x), my(e.y), Math.max(2.2, e.rx * xScale),
+                  Math.max(2.2, e.ry / (pin.y + 44) * mh), 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
     });
-    ctx.fillStyle = "#a9e8b8";
-    ctx.beginPath(); ctx.arc(mx(pin.x), my(pin.y), 6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#e63946";
-    ctx.beginPath(); ctx.arc(mx(pin.x), my(pin.y), 2.4, 0, Math.PI * 2); ctx.fill();
+    // green, pin flag, tee, ball
+    ctx.fillStyle = "#A9C98A";
+    ctx.strokeStyle = "#0E3B24"; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.arc(mx(pin.x), my(pin.y), 6, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "#0E3B24"; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(mx(pin.x), my(pin.y));
+    ctx.lineTo(mx(pin.x), my(pin.y) - 7);
+    ctx.stroke();
+    ctx.fillStyle = "#D7263D";
+    ctx.beginPath();
+    ctx.moveTo(mx(pin.x), my(pin.y) - 7);
+    ctx.lineTo(mx(pin.x) + 5, my(pin.y) - 5.4);
+    ctx.lineTo(mx(pin.x), my(pin.y) - 3.8);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#0E3B24";
+    ctx.beginPath(); ctx.arc(mx(0), my(0), 2, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = "#14532d"; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(mx(ball.x), my(ball.y), 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "#0E3B24"; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(mx(ball.x), my(ball.y), 3.6, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 
@@ -2137,72 +2598,131 @@
     tctx.clearRect(0, 0, PW, PH);
     var cxp = PW / 2, cyp = PH / 2 + 4;
     var r = Math.min(PW, PH) * 0.34;
+    // fine grass texture over the pad's deep-green turf (CSS base)
+    tctx.save();
+    tctx.lineCap = "round";
+    for (var tx = 4; tx < PW; tx += 9) {
+      for (var ty2 = 4; ty2 < PH; ty2 += 9) {
+        var jx = tx + (hash01(tx, ty2) - 0.5) * 7;
+        var jy = ty2 + (hash01(ty2, tx * 1.3) - 0.5) * 7;
+        var lean = (hash01(jx, jy) - 0.5) * 4;
+        tctx.strokeStyle = hash01(jy, jx) > 0.5
+          ? "rgba(248,251,244,.07)" : "rgba(6,32,19,.16)";
+        tctx.lineWidth = 1.1;
+        tctx.beginPath();
+        tctx.moveTo(jx, jy);
+        tctx.lineTo(jx + lean, jy - 3.5);
+        tctx.stroke();
+      }
+    }
+    // soft light pool in the middle, darker toward the edges
+    var pool = tctx.createRadialGradient(cxp, cyp, 10, cxp, cyp, Math.max(PW, PH) * 0.62);
+    pool.addColorStop(0, "rgba(255,240,196,.10)");
+    pool.addColorStop(0.6, "rgba(255,240,196,0)");
+    pool.addColorStop(1, "rgba(6,32,19,.28)");
+    tctx.fillStyle = pool;
+    tctx.fillRect(0, 0, PW, PH);
+    tctx.restore();
+
     if (club.id === "pt" && state === "aim") {
       // Straight dotted assist line, fixed length, bottom -> top.
       var assistLen = PH * 0.62;
       var ay0 = PH * 0.86, ay1 = ay0 - assistLen;
       tctx.save();
-      tctx.strokeStyle = "rgba(255,255,255,.8)";
-      tctx.lineWidth = 2.5;
+      // chalk line: wide faint pass under a crisp dashed pass
+      tctx.lineCap = "round";
+      tctx.strokeStyle = "rgba(248,251,244,.22)";
+      tctx.lineWidth = 6;
+      tctx.setLineDash([2, 9]);
+      tctx.beginPath(); tctx.moveTo(cxp, ay0); tctx.lineTo(cxp, ay1); tctx.stroke();
+      tctx.strokeStyle = "rgba(248,251,244,.92)";
+      tctx.lineWidth = 2.6;
       tctx.setLineDash([7, 7]);
       tctx.beginPath(); tctx.moveTo(cxp, ay0); tctx.lineTo(cxp, ay1); tctx.stroke();
       tctx.setLineDash([]);
-      tctx.fillStyle = "rgba(255,255,255,.9)";
+      tctx.fillStyle = "#D7263D";
+      tctx.strokeStyle = "rgba(248,251,244,.9)"; tctx.lineWidth = 1.2;
       tctx.beginPath();
-      tctx.moveTo(cxp, ay1 - 12);
-      tctx.lineTo(cxp - 7, ay1 + 2);
-      tctx.lineTo(cxp + 7, ay1 + 2);
-      tctx.closePath(); tctx.fill();
-      tctx.fillStyle = "rgba(255,255,255,.55)";
+      tctx.moveTo(cxp, ay1 - 13);
+      tctx.lineTo(cxp - 7.5, ay1 + 2);
+      tctx.lineTo(cxp + 7.5, ay1 + 2);
+      tctx.closePath(); tctx.fill(); tctx.stroke();
+      tctx.fillStyle = "rgba(248,251,244,.9)";
       tctx.beginPath(); tctx.arc(cxp, ay0, 4, 0, Math.PI * 2); tctx.fill();
-      // Hypsometric legend: 低い (dark green) -> 高い (yellow)
-      var legW = Math.min(PW * 0.62, 240), legX = cxp - legW / 2, legY = 8;
+      tctx.strokeStyle = "rgba(14,59,36,.7)"; tctx.lineWidth = 1.2;
+      tctx.beginPath(); tctx.arc(cxp, ay0, 4, 0, Math.PI * 2); tctx.stroke();
+      // Hypsometric legend on a paper strip: 低い (dark green) -> 高い (yellow).
+      // Band colours themselves are the approved ones, untouched.
+      var legW = Math.min(PW * 0.52, 200), legX = cxp - legW / 2, legY = PH - 62;
+      tctx.fillStyle = "rgba(248,251,244,.96)";
+      tctx.strokeStyle = "#0E3B24"; tctx.lineWidth = 1.4;
+      tctx.beginPath();
+      tctx.rect(legX - 42, legY - 5, legW + 84, 21);
+      tctx.fill(); tctx.stroke();
       var chipW = legW / HYPSO_COLORS.length;
       HYPSO_COLORS.forEach(function (col, ci) {
         tctx.fillStyle = col;
-        tctx.fillRect(legX + ci * chipW, legY, chipW + 0.5, 10);
+        tctx.fillRect(legX + ci * chipW, legY, chipW + 0.5, 11);
       });
-      tctx.strokeStyle = "rgba(255,255,255,.65)"; tctx.lineWidth = 1;
-      tctx.strokeRect(legX, legY, legW, 10);
-      tctx.fillStyle = "rgba(255,255,255,.92)";
-      tctx.font = "bold 11px system-ui, sans-serif";
+      tctx.strokeStyle = "#0E3B24"; tctx.lineWidth = 1;
+      tctx.strokeRect(legX, legY, legW, 11);
+      tctx.fillStyle = "#0E3B24";
+      tctx.font = "800 11px system-ui, sans-serif";
       tctx.textAlign = "right"; tctx.textBaseline = "middle";
-      tctx.fillText("低い", legX - 6, legY + 5);
+      tctx.fillText("低い", legX - 7, legY + 6);
       tctx.textAlign = "left";
-      tctx.fillText("高い", legX + legW + 6, legY + 5);
+      tctx.fillText("高い", legX + legW + 7, legY + 6);
       tctx.restore();
     } else {
-    tctx.save();
-    tctx.strokeStyle = "rgba(255,255,255,.75)";
-    tctx.lineWidth = 2.5;
-    tctx.setLineDash([8, 7]);
-    tctx.beginPath(); tctx.arc(cxp, cyp, r, 0, Math.PI * 2); tctx.stroke();
-    tctx.setLineDash([]);
-    // arrow head at top, pointing left: trace counter-clockwise
-    tctx.fillStyle = "rgba(255,255,255,.9)";
-    tctx.beginPath();
-    tctx.moveTo(cxp - 13, cyp - r);
-    tctx.lineTo(cxp + 4, cyp - r - 7);
-    tctx.lineTo(cxp + 4, cyp - r + 7);
-    tctx.closePath(); tctx.fill();
-    tctx.fillStyle = "rgba(255,255,255,.55)";
-    tctx.beginPath(); tctx.arc(cxp, cyp, 4, 0, Math.PI * 2); tctx.fill();
-    tctx.restore();
+      tctx.save();
+      tctx.lineCap = "round";
+      // chalk guide circle: faint wide pass, then dashed white line
+      tctx.strokeStyle = "rgba(248,251,244,.20)";
+      tctx.lineWidth = 7;
+      tctx.beginPath(); tctx.arc(cxp, cyp, r, 0, Math.PI * 2); tctx.stroke();
+      tctx.strokeStyle = "rgba(248,251,244,.88)";
+      tctx.lineWidth = 2.6;
+      tctx.setLineDash([8, 7]);
+      tctx.beginPath(); tctx.arc(cxp, cyp, r, 0, Math.PI * 2); tctx.stroke();
+      tctx.setLineDash([]);
+      // arrow head at top, pointing left: trace counter-clockwise
+      tctx.fillStyle = "#D7263D";
+      tctx.strokeStyle = "rgba(248,251,244,.9)"; tctx.lineWidth = 1.2;
+      tctx.beginPath();
+      tctx.moveTo(cxp - 14, cyp - r);
+      tctx.lineTo(cxp + 4, cyp - r - 7.5);
+      tctx.lineTo(cxp + 4, cyp - r + 7.5);
+      tctx.closePath(); tctx.fill(); tctx.stroke();
+      tctx.fillStyle = "rgba(248,251,244,.75)";
+      tctx.beginPath(); tctx.arc(cxp, cyp, 4, 0, Math.PI * 2); tctx.fill();
+      tctx.restore();
     }
     if (tracePts.length > 1) {
       tctx.save();
       tctx.globalAlpha = traceFade;
-      tctx.strokeStyle = "#ffd166";
-      tctx.lineWidth = 5; tctx.lineCap = "round"; tctx.lineJoin = "round";
-      tctx.shadowColor = "rgba(255,209,102,.8)"; tctx.shadowBlur = 8;
+      tctx.lineCap = "round"; tctx.lineJoin = "round";
+      // glowing trail: gold halo under a white-hot core
+      tctx.strokeStyle = "rgba(233,216,166,.45)";
+      tctx.lineWidth = 10;
+      tctx.shadowColor = "rgba(255,226,160,.85)"; tctx.shadowBlur = 12;
+      tctx.beginPath();
+      tracePts.forEach(function (p, i) {
+        if (i === 0) tctx.moveTo(p.x, p.y); else tctx.lineTo(p.x, p.y);
+      });
+      tctx.stroke();
+      tctx.shadowBlur = 0;
+      tctx.strokeStyle = "#FFF7DC";
+      tctx.lineWidth = 4;
       tctx.beginPath();
       tracePts.forEach(function (p, i) {
         if (i === 0) tctx.moveTo(p.x, p.y); else tctx.lineTo(p.x, p.y);
       });
       tctx.stroke();
       var last = tracePts[tracePts.length - 1];
-      tctx.fillStyle = "#fff";
-      tctx.beginPath(); tctx.arc(last.x, last.y, 6, 0, Math.PI * 2); tctx.fill();
+      tctx.fillStyle = "#D7263D";
+      tctx.strokeStyle = "#FFF7DC"; tctx.lineWidth = 2;
+      tctx.beginPath(); tctx.arc(last.x, last.y, 6, 0, Math.PI * 2);
+      tctx.fill(); tctx.stroke();
       tctx.restore();
     }
   }
