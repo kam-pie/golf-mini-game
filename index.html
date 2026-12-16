@@ -118,6 +118,59 @@
     pointer-events: none;
     font-variant-numeric: tabular-nums;
   }
+  #rankBanner {
+    position: absolute; left: 50%; top: 27%;
+    transform: translate(-50%, -50%) scale(.6) rotate(-3deg);
+    background: var(--paper); color: var(--ink);
+    border: 2px solid var(--ink); border-radius: 4px;
+    box-shadow: 5px 5px 0 rgba(8,38,23,.85);
+    padding: 8px 22px 12px; text-align: center;
+    opacity: 0; pointer-events: none; z-index: 6;
+    font-weight: 900; letter-spacing: .04em; white-space: nowrap;
+  }
+  #rankBanner::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px;
+    background: linear-gradient(90deg,#e33,#f80,#fc0,#3c4,#29c,#63c,#c3c);
+  }
+  #rankBanner .rank { font-size: 38px; line-height: 1.1; display: block; }
+  #rankBanner .sub2 { font-size: 13px; font-weight: 800; color: var(--muted); display: block; }
+  #rankBanner.perfect .rank {
+    background: linear-gradient(90deg,#e33,#f80,#d9a400,#2a4,#29c,#63c,#c3c);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  #rankBanner.great .rank { color: var(--flag); }
+  #rankBanner.good .rank { color: var(--ink); font-size: 30px; }
+  #rankBanner.show { animation: rankPop 1.5s ease forwards; }
+  @keyframes rankPop {
+    0% { opacity: 0; transform: translate(-50%,-50%) scale(.55) rotate(-4deg); }
+    14% { opacity: 1; transform: translate(-50%,-50%) scale(1.14) rotate(1.5deg); }
+    24% { transform: translate(-50%,-50%) scale(1) rotate(0deg); }
+    78% { opacity: 1; transform: translate(-50%,-54%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%,-66%) scale(.96); }
+  }
+  #ruleBanner {
+    position: absolute; left: 50%; top: 12px;
+    transform: translateX(-50%) translateY(-8px) rotate(-1deg);
+    background: var(--sand); color: var(--ink);
+    border: 2px solid var(--ink); border-radius: 3px;
+    box-shadow: 4px 4px 0 rgba(8,38,23,.85);
+    padding: 8px 16px 9px; text-align: center;
+    opacity: 0; pointer-events: none; z-index: 6;
+    transition: opacity .3s ease, transform .3s ease;
+    max-width: 92%; width: max-content;
+  }
+  #ruleBanner.show { opacity: 1; transform: translateX(-50%) translateY(0) rotate(-1deg); }
+  #ruleBanner .rname { font-size: 19px; font-weight: 900; display: block; line-height: 1.25; }
+  #ruleBanner .rdesc { font-size: 12px; font-weight: 700; color: #4A3F22; display: block; }
+  #comboChip {
+    position: absolute; right: 10px; bottom: 58px;
+    background: var(--ink); color: var(--paper);
+    border: 1.5px solid var(--ink); border-radius: 3px;
+    box-shadow: 3px 3px 0 rgba(8,38,23,.6), inset 0 -3px 0 var(--flag);
+    padding: 5px 10px; font-size: 13px; font-weight: 900;
+    pointer-events: none; display: none; z-index: 5;
+    font-variant-numeric: tabular-nums;
+  }
   #aimHint {
     position: absolute; left: 10px; top: 10px;
     font-size: 10px; font-weight: 800; color: var(--ink);
@@ -314,6 +367,9 @@
     <div id="feedback"></div>
     <div id="message" aria-live="polite">スタート画面から始めてください</div>
     <div id="aimHint">画面を左右ドラッグで方向調整</div>
+    <div id="rankBanner" aria-live="polite"></div>
+    <div id="ruleBanner" aria-live="polite"></div>
+    <div id="comboChip"></div>
   </section>
 
   <div id="controls">
@@ -352,7 +408,7 @@
         </div>
       </div>
       <div class="legend">
-        <span>HOLE1 パー4</span><span>HOLE2 パー3</span><span>HOLE3 パー5</span><span>コースは毎回ランダム生成</span><span>各ホール最大10打</span>
+        <span>HOLE1 パー4</span><span>HOLE2 パー3</span><span>HOLE3 パー5</span><span>コースは毎回ランダム生成</span><span>各ホール最大10打</span><span>きれいな円で虹色の球筋＋コンボ</span><span>ホールごとに変則ルールの抽選あり</span>
       </div>
       <button class="bigBtn" id="startBtn">ラウンドスタート</button>
     </div>
@@ -712,6 +768,17 @@
                 sinkFrom: { x: 0, y: 0 }, particles: [], cooldown: 0 };
   var cam = { x: 0, y: -26, h: 13, ang: 0 };
   var feedbackTimer = 0;
+  /* 脳汁要素: 判定ランク + コンボ + 虹色の球筋 + 変則ルール。
+     ポイント/スコア稼ぎはなし。combo は GREAT 以上を連続で出した
+     回数で、2コンボ目から飛距離ボーナス (+1%/コンボ、上限+5%)。
+     GOOD 以下・池・OB で切れる。パターは判定対象外。 */
+  var combo = 0;
+  var ballTrail = [];
+  var trailRank = 0;
+  var trailFade = 0;
+  var currentRule = null;
+  var luckyBonus = 0;
+  var ruleBannerTimer = 0;
 
   /* ================= DOM ================= */
   function $(id) { return document.getElementById(id); }
@@ -836,6 +903,45 @@
     wind = { x: Math.sin(ang) * speed, y: Math.cos(ang) * speed, speed: speed };
   }
 
+  /* 変則ルール (ガチャ): ホール開始時に抽選。25%はなし、各15%。
+     コース生成の後で引くので生成には干渉しない。 */
+  var RULES = [
+    { id: "tailwind", name: "追い風フィーバー", desc: "このホールは常に強い追い風（6〜8m/s）" },
+    { id: "biggreen", name: "特大グリーン", desc: "グリーンが約1.35倍に拡大" },
+    { id: "lucky", name: "ラッキーバンカー", desc: "バンカーに入れると次打の飛距離+8%" },
+    { id: "lowgrav", name: "低重力", desc: "弾道が高く伸びて飛距離+8%" },
+    { id: "fastgreen", name: "高速グリーン", desc: "グリーンが速く、パットがよく転がる" }
+  ];
+  function rollRule() {
+    var r = Math.random();
+    if (r < 0.25) return null;
+    return RULES[Math.min(RULES.length - 1, Math.floor((r - 0.25) / 0.15))];
+  }
+  function gravNow() { return GRAV * (currentRule && currentRule.id === "lowgrav" ? 0.82 : 1); }
+  function showRuleBanner() {
+    var rb = $("ruleBanner");
+    clearTimeout(ruleBannerTimer);
+    if (!currentRule) { rb.classList.remove("show"); return; }
+    rb.innerHTML = '<span class="rname">' + currentRule.name + '</span>' +
+      '<span class="rdesc">' + currentRule.desc + "</span>";
+    rb.classList.remove("show");
+    void rb.offsetWidth;
+    rb.classList.add("show");
+    ruleBannerTimer = setTimeout(function () { rb.classList.remove("show"); }, 3400);
+  }
+  function updateComboChip() {
+    var chip = $("comboChip");
+    if (combo >= 2) {
+      chip.style.display = "block";
+      chip.textContent = combo + "コンボ 飛距離+" + Math.min(5, combo) + "%";
+    } else if (combo === 1) {
+      chip.style.display = "block";
+      chip.textContent = "1コンボ 次もGREAT以上でボーナス";
+    } else {
+      chip.style.display = "none";
+    }
+  }
+
   function aimToPin() {
     var p = hole().pin;
     aimAngle = Math.atan2(p.x - ball.x, p.y - ball.y);
@@ -866,19 +972,36 @@
     vel = { x: 0, y: 0, z: 0 };
     rolling = false; rollSpeed = 0;
     lie = "tee";
+    luckyBonus = 0;
+    ballTrail = []; trailFade = 0;
+    currentRule = rollRule();
+    if (currentRule && currentRule.id === "biggreen" && !hole().ruleBigGreen) {
+      hole().ruleBigGreen = true;
+      hole().greenRx *= 1.35;
+      hole().greenRy *= 1.35;
+    }
     trees = genTrees();
     rollWind();
+    if (currentRule && currentRule.id === "tailwind") {
+      var pinA = Math.atan2(hole().pin.x, hole().pin.y);
+      var twSpeed = randInt(6, 8);
+      wind = { x: Math.sin(pinA) * twSpeed, y: Math.cos(pinA) * twSpeed, speed: twSpeed };
+    }
     aimToPin();
     club = suggestClub();
     state = "aim";
     cam = { x: ball.x - aimDir().x * 16, y: ball.y - aimDir().y * 16, h: 8, ang: aimAngle };
-    setMessage("HOLE " + (idx + 1) + " パー" + hole().par + "・" + hole().dist + "m　" + hole().shapeLabel);
+    setMessage("HOLE " + (idx + 1) + " パー" + hole().par + "・" + hole().dist + "m　" + hole().shapeLabel +
+      (currentRule ? "　【" + currentRule.name + "】" : ""));
+    showRuleBanner();
+    updateComboChip();
     updateHUD(); renderClubs(); updateLieInfo(); updatePad();
   }
 
   function startRound() {
     HOLES = generateCourse();   // a fresh course every round
     scores = [];
+    combo = 0;
     $("startOverlay").hidden = true;
     $("resultOverlay").hidden = true;
     $("holeOverlay").hidden = true;
@@ -941,6 +1064,8 @@
     var spText = sp > 1 ? "届かない距離" :
       "目安パワー <span class=\"suggest\">約" + Math.round(sp * 100) + "%</span>";
     $("lieInfo").innerHTML =
+      (currentRule ? "【" + currentRule.name + "】" : "") +
+      (luckyBonus > 0 ? "次打+8% " : "") +
       "<b>" + club.name + " " + club.label + "</b>・" + lieLabel(lie) +
       (lie === "bunker" ? "（飛距離ダウン）" : lie === "rough" ? "（飛距離ややダウン）" : "") +
       "<br>残り " + fmtRemain() + " ・ " + spText;
@@ -1080,7 +1205,30 @@
     var speedScore = clamp((absAng / dur - 1.5) / 8.5, 0, 1);
     var power = clamp(0.52 * sizeScore + 0.48 * speedScore, 0.04, 1);
 
+    /* 判定スコア (0-100): 意図した楕円 (横長/縦長) や左右寄せは
+       減点せず、描いた形のきれいさだけを見る。
+       楕円フィット60 + 一方向性15 + 一周の完結15 + 速度10。
+       較正: 丁寧な円≈89-92、普通≈80-85、雑≈62-72。
+       しきい値 PERFECT>=88 / GREAT>=76 / GOOD>=60。 */
+    var midX = (pct(xs, 0.96) + pct(xs, 0.04)) / 2;
+    var midY = (pct(ys, 0.96) + pct(ys, 0.04)) / 2;
+    var qSum = 0, qSq = 0, qi;
+    for (qi = 0; qi < poly.length; qi++) {
+      var q = Math.hypot((poly[qi].x - midX) / (width / 2),
+                         (poly[qi].y - midY) / (height / 2));
+      qSum += q; qSq += q * q;
+    }
+    var qMean = qSum / poly.length;
+    var qCv = qMean > 0 ? Math.sqrt(Math.max(0, qSq / poly.length - qMean * qMean)) / qMean : 1;
+    var mono = absAng > 0 ? Math.abs(signedAng) / absAng : 0;
+    var quality = Math.round(
+      60 * clamp(1 - qCv / 0.16, 0, 1) +
+      15 * mono * mono +
+      15 * clamp(Math.min(Math.abs(signedAng), Math.PI * 2) / (Math.PI * 2), 0, 1) +
+      10 * clamp((absAng / dur - 2.5) / 6, 0, 1));
+
     return {
+      quality: quality,
       power: power,
       coverage: Math.abs(signedAng) * 180 / Math.PI,
       signedDeg: signedAng * 180 / Math.PI,
@@ -1131,11 +1279,51 @@
            t < -0.42 ? "高い弾道" : t < -0.16 ? "やや高い弾道" : "通常の弾道";
   }
 
+  function rankOf(an) {
+    if (!an || an.putt || typeof an.quality !== "number") return 0;
+    return an.quality >= 88 ? 3 : an.quality >= 76 ? 2 : an.quality >= 60 ? 1 : 0;
+  }
+  function sndRank(rank) {
+    if (rank === 3) [880, 1174, 1568].forEach(function (f, i) {
+      setTimeout(function () { beep(f, 0.18, "sine", 0.12); }, i * 70);
+    });
+    else if (rank === 2) [784, 1046].forEach(function (f, i) {
+      setTimeout(function () { beep(f, 0.15, "sine", 0.1); }, i * 70);
+    });
+    else if (rank === 1) beep(659, 0.12, "sine", 0.07);
+  }
+  function showRankBanner(rank, bonusPct) {
+    if (rank < 1) return;
+    var names = ["", "GOOD", "GREAT!", "PERFECT!!"];
+    var rb = $("rankBanner");
+    rb.className = rank === 3 ? "perfect" : rank === 2 ? "great" : "good";
+    var sub = combo >= 2 ? combo + "コンボ！ 飛距離+" + bonusPct + "%" :
+      combo === 1 ? "1コンボ" : "";
+    rb.innerHTML = '<span class="rank">' + names[rank] + "</span>" +
+      (sub ? '<span class="sub2">' + sub + "</span>" : "");
+    void rb.offsetWidth;
+    rb.classList.add("show");
+  }
+
   /* ================= Shot ================= */
   function doShot(an) {
     strokes++;
     shotClock++;
     shotStart = { x: ball.x, y: ball.y };
+    var rank = club.id === "pt" ? 0 : rankOf(an);
+    if (club.id !== "pt") {
+      if (rank >= 2) combo++; else combo = 0;
+    }
+    var comboBonus = club.id !== "pt" && combo >= 2 ? Math.min(5, combo) / 100 : 0;
+    var ruleBonus = club.id !== "pt" && currentRule && currentRule.id === "lowgrav" ? 0.08 : 0;
+    var distBonus = comboBonus + luckyBonus + ruleBonus;
+    var usedLucky = luckyBonus;
+    luckyBonus = 0;
+    ballTrail = [{ x: ball.x, y: ball.y, z: 0 }];
+    trailRank = club.id === "pt" ? 1 : rank;
+    trailFade = 0;
+    if (rank >= 1) { showRankBanner(rank, Math.round(comboBonus * 100)); sndRank(rank); }
+    updateComboChip();
     var f = lieFactor(lie, club);
     // Area right-heavy -> slice, left-heavy -> hook, even -> straight.
     var curveSign = an.bias >= 0 ? 1 : -1;
@@ -1158,7 +1346,7 @@
     var dir = { x: Math.sin(dirAng), y: Math.cos(dirAng) };
 
     if (club.id === "pt") {
-      var d = club.max * Math.pow(an.power, 1.3) * f;
+      var d = club.max * Math.pow(an.power, 1.3) * f * (1 + usedLucky);
       rollSpeed = Math.sqrt(2 * 5.0 * Math.max(0.05, d));
       rollDir = dir;
       rollVel = { x: dir.x * rollSpeed, y: dir.y * rollSpeed };
@@ -1167,7 +1355,7 @@
       ball.z = 0;
       sndPutt();
     } else {
-      var baseTotal = club.max * Math.pow(an.power, 1.1) * f;
+      var baseTotal = club.max * Math.pow(an.power, 1.1) * f * (1 + distBonus);
       var total = baseTotal * (1 + 0.04 * traj);        // low runs a touch further overall
       var carryRatio = clamp(club.carry - 0.15 * traj, 0.48, 0.98);
       var carry = Math.max(2, total * carryRatio);
@@ -1177,10 +1365,10 @@
       // follows from the carry, so apex and carry move together.
       var loft = club.loft * Math.PI / 180;
       var baseCarry = Math.max(2, baseTotal * club.carry);
-      var vNorm = Math.sqrt(baseCarry * GRAV / Math.sin(2 * loft));
-      var flightT = (2 * vNorm * Math.sin(loft) / GRAV) * (1 - 0.36 * traj);
+      var vNorm = Math.sqrt(baseCarry * gravNow() / Math.sin(2 * loft));
+      var flightT = (2 * vNorm * Math.sin(loft) / gravNow()) * (1 - 0.36 * traj);
       var vh = carry / flightT;
-      vel = { x: dir.x * vh, y: dir.y * vh, z: GRAV * flightT / 2 };
+      vel = { x: dir.x * vh, y: dir.y * vh, z: gravNow() * flightT / 2 };
       rolling = false;
       ball.z = 0.01;
       sndShot();
@@ -1195,8 +1383,14 @@
       curveAmt < 0.07 ? "ストレート" :
       curveAmt < 0.16 ? (curveSign > 0 ? "軽いスライス" : "軽いフック") :
       (curveSign > 0 ? "スライス！" : "フック！");
+    var bonusParts = [];
+    if (comboBonus > 0) bonusParts.push("コンボ+" + Math.round(comboBonus * 100) + "%");
+    if (usedLucky > 0) bonusParts.push("ラッキー+8%");
+    if (ruleBonus > 0) bonusParts.push("低重力+8%");
     showFeedback(
+      (rank >= 1 ? "<b>" + ["", "GOOD", "GREAT!", "PERFECT!!"][rank] + "</b>　" : "") +
       club.name + "　パワー <b>" + Math.round(an.power * 100) + "%</b>" +
+      (bonusParts.length ? "　飛距離 " + bonusParts.join("・") : "") +
       "<br><span class=\"curve\">" + curveLabel + "</span>" +
       (club.id === "pt" ? "" : "・" + trajLabel(traj)) +
       (wind.speed > 0 ? "　風 " + wind.speed + "m/s" : "")
@@ -1207,7 +1401,12 @@
 
   function endShotToAim(msg) {
     releaseCupFx();
+    trailFade = 2.6;
     lie = surfaceAt(ball.x, ball.y);
+    if (lie === "bunker" && currentRule && currentRule.id === "lucky") {
+      luckyBonus = 0.08;
+      msg = (msg ? msg + "　" : "") + "ラッキーバンカー！次打の飛距離+8%";
+    }
     if (lie === "pond") lie = "rough";
     ball.z = 0; rolling = false; rollSpeed = 0; vel = { x: 0, y: 0, z: 0 };
     if (strokes >= MAX_STROKES) { finishHole(false); return; }
@@ -1224,6 +1423,8 @@
 
   function penaltyDrop(kind) {
     releaseCupFx();
+    trailFade = 2.6;
+    if (combo > 0) { combo = 0; updateComboChip(); }
     strokes++; // penalty
     ball = { x: shotStart.x, y: shotStart.y, z: 0 };
     vel = { x: 0, y: 0, z: 0 }; rolling = false; rollSpeed = 0;
@@ -1297,7 +1498,8 @@
 
   /* ================= Physics ================= */
   function friction(s) {
-    return s === "green" ? 5.0 : s === "fairway" || s === "tee" ? 6.0 : s === "bunker" ? 18 : 10.5;
+    if (s === "green") return currentRule && currentRule.id === "fastgreen" ? 3.8 : 5.0;
+    return s === "fairway" || s === "tee" ? 6.0 : s === "bunker" ? 18 : 10.5;
   }
   function bounceRetain(s, c, traj) {
     var base = c.id === "1w" || c.id === "3w" ? 0.40 : c.id === "7i" || c.id === "9i" ? 0.31 :
@@ -1335,7 +1537,7 @@
       var d = 0, vh = vh0, vz = vzAbs;
       while (vz > 3.2 && vh > 0.8) {
         vz *= bf; vh *= ret;
-        d += vh * 2 * vz / GRAV;
+        d += vh * 2 * vz / gravNow();
       }
       return d + Math.max(0, vh * vh - 0.1225) / (2 * fric);
     }
@@ -1415,7 +1617,7 @@
 
     if (!rolling) {
       // airborne
-      vel.z -= GRAV * h;
+      vel.z -= gravNow() * h;
       if (ball.z > 0.4 && shotInfo) {
         var sp = Math.sqrt(vel.x*vel.x + vel.y*vel.y);
         if (sp > 1) {
@@ -2422,6 +2624,45 @@
       }
     }
 
+    /* 虹色の球筋: 軌跡を虹グラデーションで描く。色相は軌跡に沿って
+       巡り時間でも流れる。ランクが高いほど太く鮮やかで長く残る。 */
+    if (ballTrail.length > 1) {
+      var trailAlpha = state === "shot" ? 1 : clamp(trailFade / 2.6, 0, 1);
+      var baseW = [3.0, 4.0, 5.5, 7.5][trailRank] || 3.0;
+      var sat = [62, 78, 92, 100][trailRank] || 62;
+      ctx.save();
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      if (trailRank >= 3) { ctx.shadowColor = "rgba(255,200,80,.8)"; ctx.shadowBlur = 10; }
+      var prevP = null;
+      for (var ti = 0; ti < ballTrail.length; ti++) {
+        var tp = ballTrail[ti];
+        var pp2 = project(tp.x, tp.y, tp.z);
+        if (pp2 && prevP) {
+          var frac = ti / ballTrail.length;
+          var hue = (frac * 540 + now / 14) % 360;
+          ctx.strokeStyle = "hsla(" + hue.toFixed(0) + "," + sat + "%,58%," +
+            (trailAlpha * (0.25 + 0.75 * frac)).toFixed(3) + ")";
+          var segW = baseW * (0.45 + 0.55 * frac) * clamp(26 / pp2.d, 0.55, 1.7);
+          ctx.strokeStyle = "hsla(" + hue.toFixed(0) + "," + sat + "%,70%," +
+            (trailAlpha * 0.20 * frac).toFixed(3) + ")";
+          ctx.lineWidth = segW * 2.4;
+          ctx.beginPath();
+          ctx.moveTo(prevP.x, prevP.y);
+          ctx.lineTo(pp2.x, pp2.y);
+          ctx.stroke();
+          ctx.strokeStyle = "hsla(" + hue.toFixed(0) + "," + sat + "%,58%," +
+            (trailAlpha * (0.25 + 0.75 * frac)).toFixed(3) + ")";
+          ctx.lineWidth = segW;
+          ctx.beginPath();
+          ctx.moveTo(prevP.x, prevP.y);
+          ctx.lineTo(pp2.x, pp2.y);
+          ctx.stroke();
+        }
+        if (pp2) prevP = pp2;
+      }
+      ctx.restore();
+    }
+
     // ball shadow + ball (drawn big and clear in cup close-up;
     // sinking ball is sucked to the centre then drops behind the
     // front edge of the hole)
@@ -2902,6 +3143,13 @@
       var steps = Math.max(1, Math.ceil(simDt / 0.008));
       var h = simDt / steps;
       for (var i = 0; i < steps && state === "shot"; i++) stepPhysics(h);
+      var trailCap = [90, 130, 180, 240][trailRank] || 90;
+      var lastTp = ballTrail[ballTrail.length - 1];
+      if (!lastTp || Math.hypot(ball.x - lastTp.x, ball.y - lastTp.y) > 0.35 ||
+          Math.abs(ball.z - lastTp.z) > 0.35) {
+        ballTrail.push({ x: ball.x, y: ball.y, z: ball.z });
+        if (ballTrail.length > trailCap) ballTrail.splice(0, ballTrail.length - trailCap);
+      }
       updateHUD();
     }
 
@@ -2936,6 +3184,10 @@
     cam.y += (targetY - cam.y) * k;
     cam.h += (targetH - cam.h) * k;
 
+    if (state !== "shot" && trailFade > 0) {
+      trailFade = Math.max(0, trailFade - dt);
+      if (trailFade === 0) ballTrail = [];
+    }
     // trace fade after release
     if (!tracing && tracePts.length > 1 && traceFade > 0) {
       traceFade = Math.max(0, traceFade - dt * 0.55);
