@@ -1,12 +1,13 @@
 // Offline cache for the golf game PWA.
 // Navigations are network-first so game updates reach the home-screen app
 // when online, while the cached copy keeps it playable offline.
-const CACHE = "golf-game-v10";
+const CACHE = "golf-game-v11";
 const ASSETS = [
   "./",
   "index.html",
   "manifest.webmanifest",
   "icon.svg",
+  "supabase.js",
 ];
 
 self.addEventListener("install", (e) => {

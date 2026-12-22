@@ -28,6 +28,7 @@
     overscroll-behavior: none;
   }
   button { font-family: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
   button:disabled { cursor: default; opacity: .45; }
   button:focus-visible { outline: 3px solid var(--flag); outline-offset: 2px; }
 
@@ -362,6 +363,56 @@
   table.scorecard td.total { background: var(--sand); font-weight: 900; }
   .finalComment { font-size: 15px; font-weight: 800; color: var(--ink); margin-bottom: 18px; line-height: 1.6; }
 
+  /* ---------- Online multiplayer ---------- */
+  #mpBar {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
+    padding: 5px 8px; background: var(--paper-dim);
+    border-bottom: 2px solid var(--ink); font-size: 12px; font-weight: 800;
+  }
+  #mpBar[hidden] { display: none; }
+  #mpBar .mpPlayer {
+    flex: 1 1 auto;
+    padding: 3px 8px; border: 1.5px solid transparent; border-radius: 3px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+  }
+  #mpBar .mpPlayer.mpTurn { border-color: var(--ink); background: #fff; box-shadow: 2px 2px 0 var(--ink); }
+  .mpDot {
+    display: inline-block; width: 11px; height: 11px; border-radius: 50%;
+    border: 1.5px solid var(--ink); margin-right: 5px; vertical-align: -1px;
+  }
+  #mpTimer { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #mpTimer.mpUrgent { color: var(--flag); }
+  #mpLeaveBtn {
+    border: 1.5px solid var(--ink); border-radius: 3px; background: #fff;
+    color: var(--ink); font-size: 11px; font-weight: 900; padding: 4px 8px;
+    box-shadow: 2px 2px 0 var(--ink); flex: 0 0 auto;
+  }
+  .subBtn {
+    display: block; width: 100%; min-height: 50px; margin-top: 10px;
+    border: 2px solid var(--ink); border-radius: 4px;
+    background: #fff; color: var(--ink);
+    font-size: 17px; font-weight: 900; letter-spacing: .03em;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .subBtn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+  .mpField { text-align: left; margin: 0 auto 12px; max-width: 360px; }
+  .mpField label { display: block; font-size: 12px; font-weight: 900; color: var(--muted); margin-bottom: 5px; }
+  .mpField input {
+    width: 100%; min-height: 48px; padding: 8px 12px;
+    border: 2px solid var(--ink); border-radius: 3px;
+    background: #fff; color: var(--ink);
+    font-size: 17px; font-weight: 800; font-family: inherit;
+  }
+  #mpCodeInput { text-transform: uppercase; letter-spacing: .18em; text-align: center; }
+  .mpOr { font-size: 12px; font-weight: 900; color: var(--muted); margin: 14px 0 4px; }
+  #mpStatus { min-height: 20px; font-size: 13px; font-weight: 800; color: var(--flag); margin: 10px 0 0; }
+  #mpCodeBig {
+    font-size: 44px; font-weight: 900; letter-spacing: .22em; color: var(--ink);
+    margin: 6px 0 2px; text-indent: .22em;
+  }
+  #mpInviteLink { font-size: 12px; font-weight: 700; }
+  .mpNote { font-size: 12.5px; font-weight: 700; color: var(--muted); line-height: 1.6; margin: 10px 0 0; }
+
   @media (max-height: 640px) {
     #swingPad { height: 165px; }
     .club { min-height: 42px; }
@@ -393,6 +444,13 @@
       <span id="windText">0m/s<small>風なし</small></span>
     </div>
   </header>
+
+  <div id="mpBar" hidden>
+    <span class="mpPlayer" id="mpHost">—</span>
+    <span class="mpPlayer" id="mpGuest">—</span>
+    <span id="mpTimer"></span>
+    <button id="mpLeaveBtn" type="button">退出</button>
+  </div>
 
   <section id="courseWrap" aria-label="コース画面。左右にドラッグで方向調整">
     <canvas id="course"></canvas>
@@ -442,6 +500,7 @@
         <span>HOLE1 パー4</span><span>HOLE2 パー3</span><span>HOLE3 パー5</span><span>コースは毎回ランダム生成</span><span>各ホール最大10打</span><span>GREATで虹色の球筋</span><span>PERFECTで石川遼カットイン</span>
       </div>
       <button class="bigBtn" id="startBtn">ラウンドスタート</button>
+      <button class="subBtn" id="onlineBtn" type="button">オンライン対戦（2人）</button>
     </div>
   </div>
 
@@ -455,6 +514,40 @@
     </div>
   </div>
 
+  <!-- Online multiplayer lobby -->
+  <div class="overlay" id="mpOverlay" hidden>
+    <div class="card">
+      <h2>オンライン対戦</h2>
+      <p class="sub">2人・3ホール・合計打数の少ない方が勝ち<br>1打60秒、時間切れは1打罰</p>
+      <div id="mpLobby">
+        <div class="mpField">
+          <label for="mpName">あなたの名前</label>
+          <input id="mpName" type="text" maxlength="12" placeholder="名前を入力" autocomplete="off" />
+        </div>
+        <button class="bigBtn" id="mpCreateBtn" type="button">部屋を作る</button>
+        <p class="mpOr">― または ―</p>
+        <div class="mpField">
+          <label for="mpCodeInput">部屋コード（6文字）</label>
+          <input id="mpCodeInput" type="text" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" />
+        </div>
+        <button class="subBtn" id="mpJoinBtn" type="button" style="margin-top:0">コードで参加する</button>
+        <p id="mpStatus" aria-live="polite"></p>
+        <button class="subBtn" id="mpBackBtn" type="button">タイトルへ戻る</button>
+      </div>
+      <div id="mpWaiting" hidden>
+        <p class="sub" style="margin-bottom:2px">部屋コード</p>
+        <div id="mpCodeBig">------</div>
+        <div class="mpField">
+          <label for="mpInviteLink">招待リンク（相手に送ってください）</label>
+          <input id="mpInviteLink" type="text" readonly />
+        </div>
+        <button class="bigBtn" id="mpCopyBtn" type="button">招待リンクをコピー</button>
+        <p class="mpNote" id="mpWaitStatus" aria-live="polite">相手の参加を待っています…</p>
+        <button class="subBtn" id="mpCancelBtn" type="button">キャンセルして戻る</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Result -->
   <div class="overlay" id="resultOverlay" hidden>
     <div class="card">
@@ -463,6 +556,8 @@
       <table class="scorecard" id="scoreTable"></table>
       <p class="finalComment" id="finalComment"></p>
       <button class="bigBtn" id="replayBtn">もう一度遊ぶ</button>
+      <button class="bigBtn" id="rematchBtn" type="button" hidden>同じ部屋で再戦</button>
+      <button class="subBtn" id="titleBtn" type="button" hidden>タイトルへ戻る</button>
     </div>
   </div>
 
@@ -491,9 +586,37 @@
      hazards never wall off the whole fairway except a carry pond in
      front of the green, and enough fairway stays clear at sample
      points down the hole). */
-  function rand(a, b) { return a + Math.random() * (b - a); }
+  /* Seeded RNG: online play shares a seed so both players get the
+     identical course / trees / wind. Solo play keeps Math.random. */
+  var rngFn = Math.random;
+  function rnd() { return rngFn(); }
+  function hashSeed(str) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0; i < str.length; i++) {
+      var ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0) * 4294967296 + (h1 >>> 0);
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function withSeed(seedStr, fn) {
+    var prev = rngFn;
+    rngFn = mulberry32(hashSeed(String(seedStr)) % 4294967296);
+    try { return fn(); } finally { rngFn = prev; }
+  }
+  function rand(a, b) { return a + rnd() * (b - a); }
   function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
-  function pickSide() { return Math.random() < 0.5 ? -1 : 1; }
+  function pickSide() { return rnd() < 0.5 ? -1 : 1; }
 
   function interpPts(pts, y) {
     if (y <= pts[0][1]) return pts[0][0];
@@ -549,7 +672,7 @@
     var tries = 0;
     while (h.ponds.length < target && tries < 90) {
       tries++;
-      var kind = Math.random(), e, allowBlock = false, side = pickSide();
+      var kind = rnd(), e, allowBlock = false, side = pickSide();
       if (kind < 0.42) {                                  // side pond biting the fairway edge
         var y = h.length * rand(0.16, 0.88);
         e = { x: 0, y: y, rx: rand(11, 20), ry: rand(13, 29) };
@@ -576,12 +699,12 @@
         e = { x: h.pin.x + side * (h.greenRx + rand(-3, 6)),
               y: h.length + rand(-h.greenRy * 0.95, h.greenRy * 0.5),
               rx: rand(7, 12), ry: rand(5, 9) };
-      } else if (Math.random() < 0.55) {                  // landing-zone bunker
-        var y = (h.par === 5 && Math.random() < 0.45) ? rand(320, 435)
+      } else if (rnd() < 0.55) {                  // landing-zone bunker
+        var y = (h.par === 5 && rnd() < 0.45) ? rand(320, 435)
               : h.length * rand(0.42, 0.78);
         e = { x: 0, y: y, rx: rand(8, 13), ry: rand(6, 10) };
         e.x = centerXOf(h, y) + side * (halfAtOf(h, y) - e.rx * rand(-0.15, 0.5));
-      } else if (Math.random() < 0.3) {                   // centre bunker to carry / avoid
+      } else if (rnd() < 0.3) {                   // centre bunker to carry / avoid
         var y2 = h.length * rand(0.35, 0.75);
         e = { x: centerXOf(h, y2) + rand(-1, 1) * halfAtOf(h, y2) * 0.45,
               y: y2, rx: rand(7, 11), ry: rand(5, 8) };
@@ -708,8 +831,8 @@
                 : par === 4 ? [0, 0.24, 0.48, 0.72, 1]
                 : [0, 0.19, 0.38, 0.57, 0.76, 1];
       var bendDir = pickSide();
-      var bend = Math.random() < 0.16 ? rand(2, 9) : rand(13, 34);   // mostly a real dogleg
-      var sAmp = Math.random() < 0.35 ? rand(-27, 27) : rand(-13, 13); // S-curve component
+      var bend = rnd() < 0.16 ? rand(2, 9) : rand(13, 34);   // mostly a real dogleg
+      var sAmp = rnd() < 0.35 ? rand(-27, 27) : rand(-13, 13); // S-curve component
       if (Math.abs(sAmp) > 18) bend *= 0.55;
       var center = [[0, 0]], prevX = 0, i;
       for (i = 1; i < fracs.length - 1; i++) {
@@ -768,7 +891,12 @@
     }
     return last;
   }
-  function generateCourse() {
+  function generateCourse(seedStr) {
+    if (seedStr) {
+      return withSeed(seedStr, function () {
+        return [generateHole(4), generateHole(3), generateHole(5)];
+      });
+    }
     return [generateHole(4), generateHole(3), generateHole(5)];
   }
 
@@ -891,10 +1019,10 @@
       if (Math.hypot(x, y) < 16) return;
       list.push({ x: x, y: y, h: big ? rand(9, 11.5) : rand(6.5, 11),
                   r: big ? rand(3.8, 4.8) : rand(2.8, 4.6),
-                  tone: Math.random(), hitShot: -1 });
+                  tone: rnd(), hitShot: -1 });
     }
     for (var y = 16; y < h.pin.y + 24; y += rand(9, 19)) {
-      var sides = Math.random() < 0.48 ? [-1, 1] : [pickSide()];
+      var sides = rnd() < 0.48 ? [-1, 1] : [pickSide()];
       for (var s = 0; s < sides.length; s++) {
         var yy = y + rand(-5, 5);
         var x = centerX(clamp(yy, 0, h.pin.y)) +
@@ -925,8 +1053,8 @@
   }
 
   function rollWind() {
-    var speed = Math.round(Math.pow(Math.random(), 0.75) * 8);  // 0..8 m/s, skewed stronger
-    var ang = Math.random() * Math.PI * 2;               // direction wind blows toward (0=+y)
+    var speed = Math.round(Math.pow(rnd(), 0.75) * 8);  // 0..8 m/s, skewed stronger
+    var ang = rnd() * Math.PI * 2;               // direction wind blows toward (0=+y)
     wind = { x: Math.sin(ang) * speed, y: Math.cos(ang) * speed, speed: speed };
   }
 
@@ -962,8 +1090,15 @@
     lie = "tee";
     ballTrail = []; trailFade = 0;
     hideCutin();
-    trees = genTrees();
-    rollWind();
+    if (typeof mp !== "undefined" && mp.active && mp.st) {
+      withSeed(mp.seed + ":" + mp.matchId + ":hole" + idx, function () {
+        trees = genTrees();
+        rollWind();
+      });
+    } else {
+      trees = genTrees();
+      rollWind();
+    }
     aimToPin();
     club = suggestClub();
     state = "aim";
@@ -973,11 +1108,15 @@
   }
 
   function startRound() {
+    if (typeof mp !== "undefined" && mp.active) mpLeaveSilent();
     HOLES = generateCourse();   // a fresh course every round
     scores = [];
     $("startOverlay").hidden = true;
     $("resultOverlay").hidden = true;
     $("holeOverlay").hidden = true;
+    $("replayBtn").hidden = false;
+    $("rematchBtn").hidden = true;
+    $("titleBtn").hidden = true;
     startHole(0);
   }
 
@@ -1057,11 +1196,19 @@
     } else if (state === "shot") {
       $("padLabel").textContent = "ボール飛行中…";
       $("padSub").textContent = "";
+    } else if (state === "replay") {
+      $("padLabel").textContent = "相手のショットを観戦中…";
+      $("padSub").textContent = "";
+    } else if (state === "wait") {
+      $("padLabel").textContent = "相手の番です";
+      $("padSub").textContent = "相手のショットはここに再生されます";
     }
     if (typeof drawPadGuide === "function") drawPadGuide();
   }
 
+  var lastFeedbackHtml = "";
   function showFeedback(html) {
+    lastFeedbackHtml = html;
     var fb = $("feedback");
     fb.innerHTML = html;
     fb.classList.add("show");
@@ -1370,6 +1517,7 @@
     );
     setMessage("ショット！");
     updateHUD(); renderClubs(); updateLieInfo(); updatePad();
+    if (typeof mp !== "undefined" && mp.active) mpOnShotStart(an, rank);
   }
 
   function endShotToAim(msg) {
@@ -1378,6 +1526,9 @@
     lie = surfaceAt(ball.x, ball.y);
     if (lie === "pond") lie = "rough";
     ball.z = 0; rolling = false; rollSpeed = 0; vel = { x: 0, y: 0, z: 0 };
+    if (typeof mp !== "undefined" && mp.active && mp.pendingShot) {
+      mpFinishShot(strokes >= MAX_STROKES ? "max" : "normal", false); return;
+    }
     if (strokes >= MAX_STROKES) { finishHole(false); return; }
     state = "aim";
     aimToPin();
@@ -1397,6 +1548,9 @@
     ball = { x: shotStart.x, y: shotStart.y, z: 0 };
     vel = { x: 0, y: 0, z: 0 }; rolling = false; rollSpeed = 0;
     if (kind === "pond") sndSplash();
+    if (typeof mp !== "undefined" && mp.active && mp.pendingShot) {
+      mpFinishShot(kind, false); return;
+    }
     if (strokes >= MAX_STROKES) { finishHole(false); return; }
     state = "aim";
     lie = surfaceAt(ball.x, ball.y);
@@ -1421,6 +1575,13 @@
   }
 
   function finishHole(cupIn) {
+    if (typeof mp !== "undefined" && mp.active) {
+      if (mp.pendingShot) { mpFinishShot(cupIn ? "cup" : "max", cupIn); return; }
+      // 相手ショット再生のカップイン演出が終わった
+      releaseCupFx(); cupFx.hasCam = false;
+      mpReplayDone();
+      return;
+    }
     scores[holeIdx] = strokes;
     state = "holeDone";
     ball.z = 0; rolling = false; rollSpeed = 0;
@@ -1461,6 +1622,9 @@
       d <= 3 ? "あと少しでパープレー。次はバーディーを狙おう" :
       d <= 7 ? "横長で低くラン、縦長で高く止める。面積均等でまっすぐ" :
       "まずは反時計回りに大きく円を描いてみよう";
+    $("replayBtn").hidden = false;
+    $("rematchBtn").hidden = true;
+    $("titleBtn").hidden = true;
     $("resultOverlay").hidden = false;
   }
 
@@ -2595,7 +2759,7 @@
     /* 球筋: 虹色は GREAT のときだけ。PERFECT は金色（カットインが
        主役）、GOOD 以下・パターは通常の白い軌跡。 */
     if (ballTrail.length > 1) {
-      var trailAlpha = state === "shot" ? 1 : clamp(trailFade / 2.6, 0, 1);
+      var trailAlpha = (state === "shot" || state === "replay") ? 1 : clamp(trailFade / 2.6, 0, 1);
       var isRainbow = trailRank === 2;
       var isGold = trailRank === 3;
       var baseW = isGold ? 6.5 : isRainbow ? 5.5 : 3.0;
@@ -2685,7 +2849,11 @@
       var bcx = bp3.x, bcy = bp3.y - hopOff + dropP * br * 1.05;
       var brr = br * (1 - 0.5 * dropP);
       var grad = ctx.createRadialGradient(bcx - brr * 0.35, bcy - brr * 0.4, brr * 0.15, bcx, bcy, brr);
-      grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.75, "#F1F5F2"); grad.addColorStop(1, "#AFC0B2");
+      if (typeof mp !== "undefined" && mp.active && mp.viewRole === "guest") {
+        grad.addColorStop(0, "#FFE082"); grad.addColorStop(0.75, "#FFB300"); grad.addColorStop(1, "#C77800");
+      } else {
+        grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.75, "#F1F5F2"); grad.addColorStop(1, "#AFC0B2");
+      }
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(bcx, bcy, brr, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = "rgba(60,85,70,.65)"; ctx.lineWidth = 1; ctx.stroke();
@@ -2710,6 +2878,30 @@
           ctx.ellipse(cupScr.x, cupScr.y, cupRx, cupRx * 0.46, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
+        }
+      }
+    }
+    // online: the other player's ball, in their colour with a name tag
+    if (typeof mp !== "undefined" && mp.active && mp.st && mp.st.phase === "playing") {
+      var otherRole = mp.viewRole === "host" ? "guest" : "host";
+      var op = mp.st.players[otherRole];
+      if (op && !op.done) {
+        var obp = project(op.ball.x, op.ball.y, 0);
+        if (obp && Math.hypot(op.ball.x - drawBX, op.ball.y - drawBY) > 1.2) {
+          var obr = clamp(80 / obp.d, 2.1, 5.4);
+          ctx.fillStyle = mpBallColor(otherRole);
+          ctx.strokeStyle = "rgba(14,59,36,.8)"; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(obp.x, obp.y, obr, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.font = "800 11px system-ui, sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+          ctx.fillStyle = "rgba(248,251,244,.92)";
+          var tw = ctx.measureText(op.name).width;
+          ctx.fillRect(obp.x - tw / 2 - 5, obp.y - obr - 19, tw + 10, 15);
+          ctx.strokeStyle = "rgba(14,59,36,.7)"; ctx.lineWidth = 1;
+          ctx.strokeRect(obp.x - tw / 2 - 5, obp.y - obr - 19, tw + 10, 15);
+          ctx.fillStyle = "#0E3B24";
+          ctx.fillText(op.name, obp.x, obp.y - obr - 5);
         }
       }
     }
@@ -2815,7 +3007,19 @@
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = "#0E3B24";
     ctx.beginPath(); ctx.arc(mx(0), my(0), 2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#ffffff";
+    if (typeof mp !== "undefined" && mp.active && mp.st && mp.st.phase === "playing") {
+      var oRole2 = mp.viewRole === "host" ? "guest" : "host";
+      var op2 = mp.st.players[oRole2];
+      if (op2 && !op2.done) {
+        ctx.fillStyle = mpBallColor(oRole2);
+        ctx.strokeStyle = "#0E3B24"; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(mx(op2.ball.x), my(op2.ball.y), 3.2, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = mpBallColor(mp.viewRole || "host");
+    } else {
+      ctx.fillStyle = "#ffffff";
+    }
     ctx.strokeStyle = "#0E3B24"; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.arc(mx(ball.x), my(ball.y), 3.6, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
@@ -2963,6 +3167,11 @@
   }
   pad.addEventListener("pointerdown", function (e) {
     if (state !== "aim") return;
+    if (typeof mp !== "undefined" && mp.active && !mpCanShoot()) {
+      setMessage(mp.st && mp.st.deadline && Date.now() > mp.st.deadline
+        ? "時間切れです" : "もう少し待ってください");
+      return;
+    }
     e.preventDefault();
     pad.setPointerCapture(e.pointerId);
     tracing = true;
@@ -3081,9 +3290,873 @@
   courseWrap.addEventListener("pointercancel", function () { aimDrag = null; });
   courseWrap.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
 
+  /* ================= Online multiplayer (Supabase) =================
+     2人ターン制。部屋=rooms 1行、ショット=shots。
+     同期設計:
+     - 手番ごとに seq を2つ消費する。seq=n は「着手クレーム」
+       (打つ側がショット開始時に insert。時間切れ罰も同じ n を
+       insert しようとするので、unique(room_id,seq) が二重罰・
+       二重確定を防ぐロックになる)。
+     - seq=n+1 は結果 (軌道サンプル・着弾・次状態)。相手はこれを
+       Realtime / ポーリングで受けて軌道・判定演出を再生してから
+       次状態を適用する。結果位置は打った側の確定値を正とする。
+     - rooms.state が現在の正。Realtime が切れても 2.5秒ポーリング
+       と再読み込み時の state 再取得で復帰する。
+     - 時間切れ罰は原則「手番でない側」が確定させる。手番側は
+       期限+10秒でも確定しなければ自己申告で罰を確定させる
+       (クレームの unique 制約で二重にはならない)。
+     - 再戦は結果画面で押した人が新シードで開始し、相手へ通知
+       される方式 (両者同意だと片方が離席したとき止まるため)。
+       status='finished' の条件付き更新で二重開始を防ぐ。 */
+  var MP_URL = "https://lnipoqihwchjprlskkqf.supabase.co";
+  var MP_KEY = "sb_publishable_XbRcha_Gzz6Ki7Y65TyH6g_iiTOaZRL";
+  var MP_TURN_MS = 60000;
+  var mp = {
+    active: false, sb: null, sbPromise: null, channel: null,
+    roomId: null, code: null, myId: null, role: null,
+    room: null, st: null, matchId: null, seed: null,
+    lastSeenOutcome: -1, pendingShot: null, replay: null,
+    replayResolve: null, chain: Promise.resolve(),
+    pollTimer: null, tickTimer: null, enforcingSeq: -1,
+    viewRole: null, finishedShownFor: null
+  };
+
+  function mpEsc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function mpUuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0, v = c === "x" ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+  function mpMyId() {
+    var id = null;
+    try { id = localStorage.getItem("golfMpPlayerId"); } catch (e) {}
+    if (!id) {
+      id = mpUuid();
+      try { localStorage.setItem("golfMpPlayerId", id); } catch (e) {}
+    }
+    return id;
+  }
+  function mpLoadSupabase() {
+    if (mp.sb) return Promise.resolve(mp.sb);
+    if (mp.sbPromise) return mp.sbPromise;
+    mp.sbPromise = new Promise(function (resolve, reject) {
+      function done() {
+        try {
+          mp.sb = window.supabase.createClient(MP_URL, MP_KEY);
+          resolve(mp.sb);
+        } catch (e) { reject(e); }
+      }
+      if (window.supabase && window.supabase.createClient) { done(); return; }
+      var s = document.createElement("script");
+      s.src = "supabase.js";  // vendored @supabase/supabase-js v2.121.0
+      s.async = true;
+      var to = setTimeout(function () { reject(new Error("timeout")); }, 12000);
+      s.onload = function () { clearTimeout(to); done(); };
+      s.onerror = function () { clearTimeout(to); mp.sbPromise = null; reject(new Error("load")); };
+      document.head.appendChild(s);
+    });
+    return mp.sbPromise;
+  }
+  function mpStatus(t) { $("mpStatus").textContent = t || ""; }
+  function mpName() {
+    var v = ($("mpName").value || "").trim().slice(0, 12);
+    return v || "プレイヤー";
+  }
+  function mpSaveName() {
+    try { localStorage.setItem("golfMpName", mpName()); } catch (e) {}
+  }
+  function mpBallColor(role) { return role === "guest" ? "#FFB300" : "#FFFFFF"; }
+  function mpOtherRole(role) { return role === "host" ? "guest" : "host"; }
+  function mpPlayer(st, role) { return st && st.players ? st.players[role] : null; }
+  function mpMyPlayer() { return mpPlayer(mp.st, mp.role); }
+  function mpTurnRole(st) {
+    if (!st || !st.turnId) return null;
+    if (st.players.host && st.players.host.id === st.turnId) return "host";
+    if (st.players.guest && st.players.guest.id === st.turnId) return "guest";
+    return null;
+  }
+  function mpIsMyTurn() {
+    return mp.active && mp.st && mp.st.phase === "playing" && mp.st.turnId === mp.myId;
+  }
+  function mpCanShoot() {
+    if (!mp.active) return true;
+    if (!mpIsMyTurn() || mp.replay || mp.pendingShot) return false;
+    var now = Date.now();
+    if (mp.st.turnStartsAt && now < mp.st.turnStartsAt) return false;
+    if (mp.st.deadline && now > mp.st.deadline) return false;
+    return true;
+  }
+
+  function mpInitialState(room, guestId, guestName) {
+    var now = Date.now();
+    return {
+      v: 1, phase: "playing", matchId: mpUuid(), seed: room.seed,
+      holeIdx: 0, honorId: room.host_id, turnId: room.host_id,
+      seq: 0, lastOutcomeSeq: -1, lastShotPlayerId: null,
+      shooting: false, shootingAt: null,
+      turnStartsAt: now + 3000, deadline: now + 3000 + MP_TURN_MS,
+      winnerId: null, tie: false,
+      players: {
+        host: { id: room.host_id, name: room.host_name, ball: { x: 0, y: 0 },
+                lie: "tee", strokes: 0, scores: [null, null, null], done: false },
+        guest: { id: guestId, name: guestName, ball: { x: 0, y: 0 },
+                 lie: "tee", strokes: 0, scores: [null, null, null], done: false }
+      }
+    };
+  }
+
+  /* 次状態の計算。打った側 (または時間切れを確定させる側) が
+     1回だけ計算して rooms.state に書く。 */
+  function mpComputeNext(st, role, upd, trajDurMs) {
+    var ns = JSON.parse(JSON.stringify(st));
+    var p = ns.players[role], o = ns.players[mpOtherRole(role)];
+    p.ball = upd.ball; p.lie = upd.lie; p.strokes = upd.strokes;
+    p.done = !!upd.done;
+    if (p.done) p.scores[ns.holeIdx] = upd.strokes;
+    ns.seq = st.seq + 2;
+    ns.lastOutcomeSeq = st.seq + 1;
+    ns.lastShotPlayerId = p.id;
+    ns.shooting = false; ns.shootingAt = null;
+    var now = Date.now();
+    var startAt = now + Math.max(0, trajDurMs || 0);
+    if (p.done && o.done) {
+      if (ns.holeIdx < 2) {
+        var hs = ns.players.host.scores[ns.holeIdx];
+        var gs = ns.players.guest.scores[ns.holeIdx];
+        if (hs !== gs) ns.honorId = hs < gs ? ns.players.host.id : ns.players.guest.id;
+        ns.holeIdx += 1;
+        ["host", "guest"].forEach(function (r) {
+          var q = ns.players[r];
+          q.ball = { x: 0, y: 0 }; q.lie = "tee"; q.strokes = 0; q.done = false;
+        });
+        ns.turnId = ns.honorId;
+        ns.turnStartsAt = startAt; ns.deadline = startAt + MP_TURN_MS;
+      } else {
+        ns.phase = "finished"; ns.turnId = null;
+        ns.turnStartsAt = null; ns.deadline = null;
+        var ht = ns.players.host.scores.reduce(function (a, b) { return a + b; }, 0);
+        var gt = ns.players.guest.scores.reduce(function (a, b) { return a + b; }, 0);
+        ns.tie = ht === gt;
+        ns.winnerId = ns.tie ? null : (ht < gt ? ns.players.host.id : ns.players.guest.id);
+      }
+    } else {
+      var pin = HOLES[ns.holeIdx].pin;
+      var cand = [];
+      if (!ns.players.host.done) cand.push("host");
+      if (!ns.players.guest.done) cand.push("guest");
+      var turnRole;
+      if (cand.length === 1) turnRole = cand[0];
+      else {
+        var dh = dist(ns.players.host.ball, pin);
+        var dg = dist(ns.players.guest.ball, pin);
+        if (Math.abs(dh - dg) < 0.01) turnRole = mpOtherRole(role);
+        else turnRole = dh > dg ? "host" : "guest";
+      }
+      ns.turnId = ns.players[turnRole].id;
+      ns.turnStartsAt = startAt; ns.deadline = startAt + MP_TURN_MS;
+    }
+    return ns;
+  }
+
+  function mpRenderBar() {
+    var bar = $("mpBar");
+    if (!mp.active || !mp.st || mp.st.phase === "waiting") { bar.hidden = true; return; }
+    bar.hidden = false;
+    var st = mp.st, turnRole = mpTurnRole(st);
+    ["host", "guest"].forEach(function (r) {
+      var p = st.players[r], el = $(r === "host" ? "mpHost" : "mpGuest");
+      if (!p) { el.textContent = "—"; return; }
+      var total = 0, played = 0;
+      p.scores.forEach(function (s, i) {
+        if (s != null) { total += s - HOLES[i].par; played++; }
+      });
+      var cur = (st.phase === "playing" && !p.done && st.holeIdx < 3)
+        ? "・" + p.strokes + "打" : "";
+      el.innerHTML = '<span class="mpDot" style="background:' + mpBallColor(r) + '"></span>' +
+        mpEsc(p.name) + (r === mp.role ? "★" : "") +
+        ' <b>' + (played ? scoreDiffText(total) : "±0") + "</b>" + cur;
+      el.classList.toggle("mpTurn", turnRole === r && st.phase === "playing");
+    });
+    mpRenderTimer();
+  }
+  function mpRenderTimer() {
+    var el = $("mpTimer");
+    if (!mp.active || !mp.st || mp.st.phase !== "playing" || !mp.st.deadline) {
+      el.textContent = mp.st && mp.st.phase === "finished" ? "終了" : "";
+      el.classList.remove("mpUrgent");
+      return;
+    }
+    var remain = Math.ceil((mp.st.deadline - Date.now()) / 1000);
+    remain = clamp(remain, 0, 60);
+    el.textContent = remain + "秒";
+    el.classList.toggle("mpUrgent", remain <= 10);
+  }
+
+  function mpSetupHoleView(st) {
+    holeIdx = st.holeIdx;
+    cupFx.active = false; cupFx.mode = ""; cupFx.hasCam = false;
+    cupFx.rejected = false; cupFx.grazed = false; cupFx.lift = 0;
+    cupFx.hop = 0; cupFx.sink = 0; cupFx.particles = []; cupFx.cooldown = 0;
+    vel = { x: 0, y: 0, z: 0 }; rolling = false; rollSpeed = 0;
+    ballTrail = []; trailFade = 0;
+    hideCutin();
+    withSeed(st.seed + ":" + st.matchId + ":hole" + holeIdx, function () {
+      trees = genTrees();
+      rollWind();
+    });
+  }
+
+  function mpApplyState(st, opts) {
+    opts = opts || {};
+    var prevMatch = mp.matchId, prevHole = mp.st ? mp.st.holeIdx : -1;
+    mp.st = st;
+    if (st.phase === "waiting") { mpRenderBar(); return; }
+    var matchChanged = prevMatch !== st.matchId;
+    if (matchChanged || mp.seed !== st.seed) {
+      mp.matchId = st.matchId; mp.seed = st.seed;
+      HOLES = generateCourse(st.seed);
+      mp.finishedShownFor = null;
+    }
+    if (matchChanged || prevHole !== st.holeIdx || opts.forceHole) mpSetupHoleView(st);
+    holeIdx = st.holeIdx;
+    var turnRole = mpTurnRole(st);
+    var viewRole = turnRole || mp.role;
+    // 終了時は最後に打った人のボールを表示
+    if (st.phase === "finished" && st.lastShotPlayerId) {
+      viewRole = st.players.host.id === st.lastShotPlayerId ? "host" : "guest";
+    }
+    mp.viewRole = viewRole;
+    var vp = st.players[viewRole];
+    ball = { x: vp.ball.x, y: vp.ball.y, z: 0 };
+    strokes = vp.strokes;
+    lie = vp.lie || surfaceAt(ball.x, ball.y);
+    if (lie === "pond") lie = "rough";
+    var mine = mpMyPlayer();
+    scores = [];
+    for (var i = 0; i < 3; i++) {
+      if (mine && mine.scores[i] != null) scores[i] = mine.scores[i]; else break;
+    }
+    aimToPin();
+    club = suggestClub();
+    $("startOverlay").hidden = true;
+    $("mpOverlay").hidden = true;
+    $("holeOverlay").hidden = true;
+    if (st.phase === "finished") {
+      state = "finished";
+      if (mp.finishedShownFor !== st.matchId) {
+        mp.finishedShownFor = st.matchId;
+        mpShowResult(st);
+      }
+    } else {
+      $("resultOverlay").hidden = true;
+      state = mpIsMyTurn() ? "aim" : "wait";
+      if (!opts.keepMessage) {
+        if (st.shooting && !mpIsMyTurn()) setMessage(st.players[turnRole].name + " が打ちました…");
+        else if (mpIsMyTurn()) {
+          setMessage("あなたの番です（HOLE " + (holeIdx + 1) + "・残り " + fmtRemain() + "）");
+        } else {
+          setMessage(st.players[turnRole].name + " の番です");
+        }
+      }
+    }
+    cam = { x: ball.x - aimDir().x * 16, y: ball.y - aimDir().y * 16, h: 8, ang: aimAngle };
+    updateHUD(); renderClubs(); updateLieInfo(); updatePad(); mpRenderBar();
+  }
+
+  function mpShowResult(st) {
+    var h = st.players.host, g = st.players.guest;
+    var ht = h.scores.reduce(function (a, b) { return a + b; }, 0);
+    var gt = g.scores.reduce(function (a, b) { return a + b; }, 0);
+    var totalPar = HOLES.reduce(function (a, x) { return a + x.par; }, 0);
+    $("resultSub").textContent = st.tie ? "引き分け！" :
+      (st.winnerId === mp.myId ? "あなたの勝ち！" :
+       (st.winnerId === h.id ? h.name : g.name) + " の勝ち");
+    var html = "<tr><th>ホール</th><th>1</th><th>2</th><th>3</th><th>合計</th></tr>";
+    html += "<tr><td>パー</td>" + HOLES.map(function (x) { return "<td>" + x.par + "</td>"; }).join("") +
+      '<td class="total">' + totalPar + "</td></tr>";
+    [h, g].forEach(function (p) {
+      var t = p === h ? ht : gt;
+      html += "<tr><td>" + mpEsc(p.name) + (p.id === mp.myId ? "（自分）" : "") + "</td>" +
+        p.scores.map(function (s) { return "<td>" + s + "</td>"; }).join("") +
+        '<td class="total">' + t + "</td></tr>";
+    });
+    $("scoreTable").innerHTML = html;
+    $("finalComment").textContent = "部屋コード " + mp.code + "　同じ部屋で再戦できます";
+    $("replayBtn").hidden = true;
+    $("rematchBtn").hidden = false;
+    $("titleBtn").hidden = false;
+    $("resultOverlay").hidden = false;
+    sndCup();
+  }
+
+  /* ---- ショット確定 (打った側) ---- */
+  function mpOnShotStart(an, rank) {
+    if (!mp.active || !mpIsMyTurn()) return;
+    var seq = mp.st.seq;
+    mp.pendingShot = {
+      seq: seq, clubId: club.id, rank: rank,
+      aimAngle: aimAngle, lieBefore: lie,
+      start: { x: ball.x, y: ball.y }, strokesBefore: strokes - 1,
+      holeIdx: holeIdx, t0: performance.now(),
+      traj: [[0, ball.x, ball.y, 0]], lastSample: 0,
+      an: { power: an.power, bias: an.bias || 0, traj: an.traj || 0,
+            quality: typeof an.quality === "number" ? an.quality : null,
+            putt: !!an.putt, puttAngle: an.puttAngle || 0, wobble: an.wobble || 0 }
+    };
+    var ps = mp.pendingShot;
+    mpLoadSupabase().then(function (sb) {
+      return sb.from("shots").insert({
+        room_id: mp.roomId, seq: seq, player_id: mp.myId,
+        hole: holeIdx + 1,
+        payload: { type: "start", clubId: ps.clubId, rank: rank, an: ps.an }
+      });
+    }).then(function (res) {
+      if (res && res.error) {
+        // 時間切れ罰が先に確定していた等。結果送信時に同期し直す
+        ps.claimFailed = true;
+      }
+    }).catch(function () { ps.claimFailed = true; });
+    // 相手に「打った」ことと、飛行中の時間切れ誤判定防止を伝える
+    var st = JSON.parse(JSON.stringify(mp.st));
+    st.shooting = true; st.shootingAt = Date.now();
+    mp.st = st;
+    mpUpdateRoomState(st, mp.st.phase).catch(function () {});
+    mpRenderBar();
+  }
+
+  function mpFinishShot(kind, cupIn) {
+    var ps = mp.pendingShot;
+    mp.pendingShot = null;
+    releaseCupFx();
+    trailFade = 2.6;
+    var durMs = ps ? Math.round(performance.now() - ps.t0) : 0;
+    if (ps) ps.traj.push([durMs, ball.x, ball.y, ball.z || 0]);
+    var done = !!cupIn || strokes >= MAX_STROKES;
+    var outBall = kind === "pond" || kind === "ob"
+      ? { x: shotStart.x, y: shotStart.y }
+      : { x: ball.x, y: ball.y };
+    var outLie = surfaceAt(outBall.x, outBall.y);
+    if (outLie === "pond") outLie = "rough";
+    var ns = mpComputeNext(mp.st, mp.role,
+      { ball: outBall, lie: outLie, strokes: strokes, done: done }, durMs);
+    var msg;
+    if (cupIn) msg = "カップイン！" + scoreName(strokes, hole().par);
+    else if (kind === "pond") msg = "池ポチャ！＋1打ペナルティ";
+    else if (kind === "ob") msg = "OB！＋1打ペナルティ";
+    else if (done) msg = MAX_STROKES + "打に達してホール終了";
+    else msg = "残り " + Math.round(dist(outBall, hole().pin)) + "m";
+    var payload = {
+      type: "shot", playerId: mp.myId, role: mp.role,
+      clubId: ps ? ps.clubId : club.id, rank: ps ? ps.rank : 0,
+      aimAngle: ps ? ps.aimAngle : aimAngle,
+      lieBefore: ps ? ps.lieBefore : lie,
+      start: ps ? ps.start : { x: shotStart.x, y: shotStart.y },
+      strokesBefore: ps ? ps.strokesBefore : strokes - 1,
+      holeIdx: ps ? ps.holeIdx : holeIdx,
+      an: ps ? ps.an : null, feedbackHtml: lastFeedbackHtml,
+      traj: ps ? ps.traj : [], durMs: durMs,
+      outcome: { kind: kind, cupIn: !!cupIn, ball: outBall, lie: outLie,
+                 strokes: strokes, done: done },
+      message: msg, nextState: ns
+    };
+    mp.lastSeenOutcome = ns.lastOutcomeSeq;
+    mpApplyState(ns, { keepMessage: true });
+    setMessage(msg + (ns.phase === "finished" ? "" :
+      mpIsMyTurn() ? "　続けてあなたの番です" : "　相手の番です"));
+    // 結果 insert → rooms.state 更新。失敗したら数回リトライ
+    var seq = ns.lastOutcomeSeq;
+    function send(attempt) {
+      return mpLoadSupabase().then(function (sb) {
+        return sb.from("shots").insert({
+          room_id: mp.roomId, seq: seq, player_id: mp.myId,
+          hole: payload.holeIdx + 1, payload: payload
+        });
+      }).then(function (res) {
+        if (res && res.error && !/duplicate|unique/i.test(res.error.message || "")) {
+          throw res.error;
+        }
+        return mpUpdateRoomState(ns, ns.phase);
+      }).catch(function (e) {
+        if (attempt < 3) {
+          return new Promise(function (r) { setTimeout(r, 800 * attempt); })
+            .then(function () { return send(attempt + 1); });
+        }
+        setMessage("送信に失敗しました。通信を確認してください");
+        mpFetchRoom();
+      });
+    }
+    send(1);
+  }
+
+  function mpUpdateRoomState(st, phase) {
+    return mpLoadSupabase().then(function (sb) {
+      return sb.from("rooms").update({
+        state: st, status: phase === "finished" ? "finished" : "playing",
+        seed: st.seed, updated_at: new Date().toISOString()
+      }).eq("id", mp.roomId);
+    }).then(function (res) {
+      if (res && res.error) throw res.error;
+      return res;
+    });
+  }
+
+  /* ---- 相手ショットの再生 ---- */
+  function mpReplayShot(payload) {
+    return new Promise(function (resolve) {
+      var st = mp.st;
+      // 再生するホールの見た目 (木・風・コース) を合わせる
+      if (st && (st.seed !== mp.seed || st.matchId !== mp.matchId)) {
+        HOLES = generateCourse(st.seed); mp.seed = st.seed; mp.matchId = st.matchId;
+      }
+      holeIdx = payload.holeIdx;
+      mpSetupHoleView({ seed: mp.seed, matchId: mp.matchId, holeIdx: payload.holeIdx });
+      mp.viewRole = payload.role;
+      ball = { x: payload.start.x, y: payload.start.y, z: 0 };
+      strokes = payload.strokesBefore + 1;
+      lie = payload.lieBefore || "tee";
+      aimAngle = payload.aimAngle || 0;
+      club = CLUBS.filter(function (c) { return c.id === payload.clubId; })[0] || CLUBS[0];
+      ballTrail = [{ x: ball.x, y: ball.y, z: 0 }];
+      trailRank = payload.rank || 0;
+      trailFade = 0;
+      state = "replay";
+      if (trailRank === 3) { showCutin(); sndRank(3); }
+      else if (trailRank >= 1) { showRankBanner(trailRank); sndRank(trailRank); }
+      if (payload.feedbackHtml) showFeedback(payload.feedbackHtml);
+      setMessage((mp.st && mp.st.players[payload.role]
+        ? mp.st.players[payload.role].name : "相手") + " のショット！");
+      cam = { x: ball.x - aimDir().x * 16, y: ball.y - aimDir().y * 16, h: 8, ang: aimAngle };
+      updateHUD(); renderClubs(); updateLieInfo(); updatePad();
+      mp.replay = {
+        payload: payload, t0: performance.now(),
+        dur: Math.max(300, payload.durMs || 1000), idx: 0
+      };
+      mp.replayResolve = resolve;
+    });
+  }
+  function mpReplayFrame(now) {
+    var rp = mp.replay;
+    if (!rp) return;
+    var t = now - rp.t0;
+    var traj = rp.payload.traj || [];
+    if (traj.length) {
+      while (rp.idx < traj.length - 1 && traj[rp.idx + 1][0] <= t) rp.idx++;
+      var a = traj[rp.idx], b = traj[Math.min(rp.idx + 1, traj.length - 1)];
+      var span = Math.max(1, b[0] - a[0]);
+      var f = clamp((t - a[0]) / span, 0, 1);
+      ball = { x: a[1] + (b[1] - a[1]) * f, y: a[2] + (b[2] - a[2]) * f,
+               z: a[3] + (b[3] - a[3]) * f };
+      var lastTp = ballTrail[ballTrail.length - 1];
+      if (!lastTp || Math.hypot(ball.x - lastTp.x, ball.y - lastTp.y) > 0.35 ||
+          Math.abs(ball.z - lastTp.z) > 0.35) {
+        ballTrail.push({ x: ball.x, y: ball.y, z: ball.z });
+      }
+    }
+    if (t >= rp.dur) {
+      var payload = rp.payload;
+      mp.replay = null;
+      trailFade = 2.6;
+      if (payload.outcome && payload.outcome.cupIn) {
+        ball = { x: hole().pin.x, y: hole().pin.y, z: 0 };
+        startCupSink();   // finishHole 経由で mpReplayDone が呼ばれる
+        setMessage(payload.message || "カップイン！");
+      } else {
+        setMessage(payload.message || "");
+        mpReplayDone();
+      }
+    }
+  }
+  function mpReplayDone() {
+    var resolve = mp.replayResolve;
+    mp.replayResolve = null;
+    if (resolve) resolve();
+  }
+
+  /* ---- 部屋状態の取り込み (Realtime / ポーリング共通) ---- */
+  function mpQueue(fn) {
+    mp.chain = mp.chain.then(fn).catch(function (e) {
+      if (window.console) console.warn("mp", e);
+    });
+    return mp.chain;
+  }
+  function mpProcessRoom(room, opts) {
+    opts = opts || {};
+    if (!mp.active || !room || room.id !== mp.roomId) return Promise.resolve();
+    mp.room = room;
+    var st = room.state || {};
+    if (st.phase === "waiting" || room.status === "waiting") {
+      mp.st = st;
+      mpShowWaiting(room);
+      return Promise.resolve();
+    }
+    if (opts.initial) {
+      mp.lastSeenOutcome = st.lastOutcomeSeq != null ? st.lastOutcomeSeq : -1;
+      mpApplyState(st, { forceHole: true });
+      return Promise.resolve();
+    }
+    // 未再生の結果があれば順に再生してから最新状態を適用
+    var lastOutcome = st.lastOutcomeSeq != null ? st.lastOutcomeSeq : -1;
+    if (lastOutcome > mp.lastSeenOutcome && st.lastShotPlayerId !== mp.myId) {
+      var seqs = [];
+      for (var s = mp.lastSeenOutcome + 2; s <= lastOutcome; s += 2) seqs.push(s);
+      if (seqs.length > 4) seqs = seqs.slice(seqs.length - 1); // 離席が長い場合は最後だけ
+      var chain = Promise.resolve();
+      seqs.forEach(function (seq) {
+        chain = chain.then(function () { return mpFetchShot(seq); })
+          .then(function (row) {
+            if (!row || !row.payload) return;
+            var pl = row.payload;
+            mp.lastSeenOutcome = seq;
+            if (pl.type === "shot" && pl.playerId !== mp.myId) {
+              return mpReplayShot(pl).then(function () {
+                if (pl.nextState) mpApplyState(pl.nextState, { keepMessage: true });
+              });
+            }
+            if (pl.type === "timeout") {
+              setMessage(pl.message || "時間切れで1打罰");
+              if (pl.nextState) mpApplyState(pl.nextState, { keepMessage: true });
+            }
+          });
+      });
+      return chain.then(function () {
+        mp.lastSeenOutcome = Math.max(mp.lastSeenOutcome, lastOutcome);
+        mpApplyState(st, { keepMessage: true });
+      });
+    }
+    mp.lastSeenOutcome = Math.max(mp.lastSeenOutcome, lastOutcome);
+    // 自分のショット飛行中は、古い state で上書きしない
+    if (mp.pendingShot) { mpRenderBar(); return Promise.resolve(); }
+    if (!mp.st || st.seq > mp.st.seq || st.matchId !== mp.matchId ||
+        st.shooting !== mp.st.shooting || st.phase !== mp.st.phase) {
+      mpApplyState(st, { keepMessage: !!mp.replay });
+    } else {
+      mp.st = st;   // 期限など seq の変わらない更新も取り込む
+      mpRenderBar();
+    }
+    return Promise.resolve();
+  }
+  function mpFetchShot(seq) {
+    return mpLoadSupabase().then(function (sb) {
+      return sb.from("shots").select("*")
+        .eq("room_id", mp.roomId).eq("seq", seq).maybeSingle();
+    }).then(function (res) { return res && res.data; })
+      .catch(function () { return null; });
+  }
+  function mpFetchRoom() {
+    if (!mp.active || !mp.roomId) return;
+    mpLoadSupabase().then(function (sb) {
+      return sb.from("rooms").select("*").eq("id", mp.roomId).maybeSingle();
+    }).then(function (res) {
+      if (res && res.data) mpQueue(function () { return mpProcessRoom(res.data); });
+    }).catch(function () {});
+  }
+  function mpSubscribe() {
+    mpLoadSupabase().then(function (sb) {
+      if (mp.channel) { try { sb.removeChannel(mp.channel); } catch (e) {} }
+      mp.channel = sb.channel("room-" + mp.roomId)
+        .on("postgres_changes",
+          { event: "UPDATE", schema: "public", table: "rooms", filter: "id=eq." + mp.roomId },
+          function (payload) {
+            mpQueue(function () { return mpProcessRoom(payload.new); });
+          })
+        .on("postgres_changes",
+          { event: "INSERT", schema: "public", table: "shots", filter: "room_id=eq." + mp.roomId },
+          function () { mpFetchRoom(); })
+        .subscribe();
+    }).catch(function () {});
+  }
+  function mpStartLoops() {
+    mpStopLoops();
+    mp.pollTimer = setInterval(mpFetchRoom, 2500);
+    mp.tickTimer = setInterval(mpTick, 250);
+  }
+  function mpStopLoops() {
+    if (mp.pollTimer) clearInterval(mp.pollTimer);
+    if (mp.tickTimer) clearInterval(mp.tickTimer);
+    mp.pollTimer = mp.tickTimer = null;
+  }
+  function mpTick() {
+    if (!mp.active || !mp.st) return;
+    mpRenderTimer();
+    var st = mp.st;
+    if (st.phase !== "playing" || mp.replay || mp.pendingShot) return;
+    var now = Date.now();
+    if (st.shooting) {
+      // 打った側が飛行中に落ちた場合: 30秒で相手が時間切れ罰を確定
+      if (st.turnId !== mp.myId && st.shootingAt && now - st.shootingAt > 30000) {
+        mpEnforceTimeout(true);
+      }
+      return;
+    }
+    if (!st.deadline || now <= st.deadline) return;
+    if (st.turnId !== mp.myId) mpEnforceTimeout(false);
+    else if (now > st.deadline + 10000) mpEnforceTimeout(false); // 自己申告フォールバック
+    else if (state === "aim") {
+      setMessage("時間切れ！1打罰になります");
+      updatePad();
+    }
+  }
+  function mpEnforceTimeout(stuckShooting) {
+    var st = mp.st;
+    if (!st || mp.enforcingSeq === st.seq) return;
+    mp.enforcingSeq = st.seq;
+    var turnRole = mpTurnRole(st);
+    var p = st.players[turnRole];
+    var ns = mpComputeNext(st, turnRole, {
+      ball: p.ball, lie: p.lie, strokes: p.strokes + 1,
+      done: p.strokes + 1 >= MAX_STROKES
+    }, 0);
+    var payload = {
+      type: "timeout", playerId: p.id, role: turnRole,
+      message: p.name + " は時間切れで1打罰",
+      nextState: ns
+    };
+    mpLoadSupabase().then(function (sb) {
+      var claim = stuckShooting
+        ? Promise.resolve({ error: null })  // クレームは打った側が取得済み
+        : sb.from("shots").insert({
+            room_id: mp.roomId, seq: st.seq, player_id: p.id,
+            hole: st.holeIdx + 1, payload: { type: "timeout-claim" }
+          });
+      return claim.then(function (res) {
+        if (res && res.error) throw new Error("already-claimed");
+        return sb.from("shots").insert({
+          room_id: mp.roomId, seq: st.seq + 1, player_id: p.id,
+          hole: st.holeIdx + 1, payload: payload
+        });
+      });
+    }).then(function (res) {
+      if (res && res.error) throw new Error("already-outcome");
+      return mpUpdateRoomState(ns, ns.phase);
+    }).then(function () {
+      mp.lastSeenOutcome = ns.lastOutcomeSeq;
+      mpApplyState(ns, { keepMessage: true });
+      setMessage(payload.message + (mpIsMyTurn() ? "　あなたの番です" : ""));
+    }).catch(function () {
+      mpFetchRoom();   // 先に確定していた場合は最新状態に合わせる
+    });
+  }
+
+  /* ---- 部屋の作成・参加・退出 ---- */
+  function mpGenCode() {
+    var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", code = "";
+    for (var i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    return code;
+  }
+  function mpEnterRoom(room, role, initial) {
+    mp.active = true;
+    mp.roomId = room.id; mp.code = room.code; mp.role = role;
+    mp.room = room; mp.matchId = null; mp.seed = null;
+    mp.lastSeenOutcome = -1; mp.pendingShot = null; mp.replay = null;
+    try { localStorage.setItem("golfMpRoomCode", room.code); } catch (e) {}
+    mpSubscribe();
+    mpStartLoops();
+    return mpQueue(function () { return mpProcessRoom(room, { initial: !!initial }); });
+  }
+  function mpShowWaiting(room) {
+    $("startOverlay").hidden = true;
+    $("mpOverlay").hidden = false;
+    $("mpLobby").hidden = true;
+    $("mpWaiting").hidden = false;
+    $("mpCodeBig").textContent = room.code;
+    $("mpInviteLink").value = location.origin + location.pathname + "?room=" + room.code;
+    $("mpWaitStatus").textContent = room.guest_id
+      ? "相手が参加しました。開始します…"
+      : "相手の参加を待っています…（この画面のまま待ってください）";
+    mpRenderBar();
+  }
+  function mpCreateRoom() {
+    mpSaveName();
+    mpStatus("部屋を作っています…");
+    $("mpCreateBtn").disabled = true;
+    var myId = mpMyId(); mp.myId = myId;
+    var seed = mpUuid();
+    function attempt(n) {
+      var code = mpGenCode();
+      var st = { v: 1, phase: "waiting", matchId: null, seed: seed, seq: 0,
+                 lastOutcomeSeq: -1, players: {} };
+      return mpLoadSupabase().then(function (sb) {
+        return sb.from("rooms").insert({
+          code: code, status: "waiting", seed: seed,
+          host_id: myId, host_name: mpName(), state: st
+        }).select().single();
+      }).then(function (res) {
+        if (res.error) {
+          if (n < 5 && /duplicate|unique/i.test(res.error.message || "")) return attempt(n + 1);
+          throw res.error;
+        }
+        mpStatus("");
+        return mpEnterRoom(res.data, "host", true);
+      });
+    }
+    attempt(1).catch(function () {
+      mpStatus("部屋を作れませんでした。通信を確認してもう一度どうぞ");
+    }).then(function () { $("mpCreateBtn").disabled = false; });
+  }
+  function mpJoinRoom(code) {
+    code = (code || "").trim().toUpperCase();
+    if (!code) { mpStatus("部屋コードを入力してください"); return; }
+    mpSaveName();
+    mpStatus("部屋を探しています…");
+    $("mpJoinBtn").disabled = true;
+    var myId = mpMyId(); mp.myId = myId;
+    mpLoadSupabase().then(function (sb) {
+      return sb.from("rooms").select("*").eq("code", code).maybeSingle()
+        .then(function (res) {
+          if (res.error) throw res.error;
+          var room = res.data;
+          if (!room) { mpStatus("その部屋コードは見つかりませんでした"); return null; }
+          if (room.host_id === myId) return mpEnterRoom(room, "host", true);
+          if (room.guest_id === myId) return mpEnterRoom(room, "guest", true);
+          if (room.guest_id) { mpStatus("その部屋はもう2人います"); return null; }
+          var st = mpInitialState(room, myId, mpName());
+          return sb.from("rooms").update({
+            guest_id: myId, guest_name: mpName(),
+            status: "playing", state: st,
+            updated_at: new Date().toISOString()
+          }).eq("id", room.id).is("guest_id", null).select().single()
+            .then(function (res2) {
+              if (res2.error || !res2.data) {
+                mpStatus("参加できませんでした。もう一度お試しください");
+                return null;
+              }
+              mpStatus("");
+              return mpEnterRoom(res2.data, "guest", true);
+            });
+        });
+    }).catch(function () {
+      mpStatus("接続できませんでした。通信を確認してもう一度どうぞ");
+    }).then(function () { $("mpJoinBtn").disabled = false; });
+  }
+  function mpLeaveSilent() {
+    mp.active = false;
+    mpStopLoops();
+    if (mp.sb && mp.channel) { try { mp.sb.removeChannel(mp.channel); } catch (e) {} }
+    mp.channel = null; mp.roomId = null; mp.code = null; mp.st = null;
+    mp.pendingShot = null; mp.replay = null; mp.replayResolve = null;
+    try { localStorage.removeItem("golfMpRoomCode"); } catch (e) {}
+    $("mpBar").hidden = true;
+    $("mpOverlay").hidden = true;
+  }
+  function mpLeave() {
+    mp.active = false;
+    mpStopLoops();
+    if (mp.sb && mp.channel) { try { mp.sb.removeChannel(mp.channel); } catch (e) {} }
+    mp.channel = null; mp.roomId = null; mp.code = null; mp.st = null;
+    mp.pendingShot = null; mp.replay = null; mp.replayResolve = null;
+    try { localStorage.removeItem("golfMpRoomCode"); } catch (e) {}
+    $("mpBar").hidden = true;
+    $("mpOverlay").hidden = true;
+    $("resultOverlay").hidden = true;
+    $("holeOverlay").hidden = true;
+    HOLES = generateCourse();
+    scores = [];
+    startHole(0);
+    state = "start";
+    setMessage("スタート画面から始めてください");
+    $("startOverlay").hidden = false;
+    updatePad();
+  }
+  function mpRematch() {
+    if (!mp.active || !mp.st || mp.st.phase !== "finished") return;
+    var st = JSON.parse(JSON.stringify(mp.st));
+    var seed = mpUuid();
+    st.phase = "playing"; st.matchId = mpUuid(); st.seed = seed;
+    st.holeIdx = 0; st.honorId = st.players.host.id; st.turnId = st.players.host.id;
+    st.shooting = false; st.shootingAt = null;
+    st.winnerId = null; st.tie = false;
+    var now = Date.now();
+    st.turnStartsAt = now + 2000; st.deadline = now + 2000 + MP_TURN_MS;
+    ["host", "guest"].forEach(function (r) {
+      var p = st.players[r];
+      p.ball = { x: 0, y: 0 }; p.lie = "tee"; p.strokes = 0;
+      p.scores = [null, null, null]; p.done = false;
+    });
+    $("rematchBtn").disabled = true;
+    mpLoadSupabase().then(function (sb) {
+      return sb.from("rooms").update({
+        state: st, status: "playing", seed: seed,
+        updated_at: new Date().toISOString()
+      }).eq("id", mp.roomId).eq("status", "finished").select().single();
+    }).then(function (res) {
+      if (res.error || !res.data) { mpFetchRoom(); return; }
+      mpApplyState(st, { forceHole: true });
+      setMessage("再戦スタート！HOLE 1");
+    }).catch(function () { mpFetchRoom(); })
+      .then(function () { $("rematchBtn").disabled = false; });
+  }
+  function mpOpenLobby(code) {
+    var savedName = "";
+    try { savedName = localStorage.getItem("golfMpName") || ""; } catch (e) {}
+    if (savedName && !$("mpName").value) $("mpName").value = savedName;
+    if (code) $("mpCodeInput").value = code;
+    $("mpLobby").hidden = false;
+    $("mpWaiting").hidden = true;
+    $("mpOverlay").hidden = false;
+    mpStatus("");
+    mpLoadSupabase().catch(function () {
+      mpStatus("オンライン対戦の読み込みに失敗しました。通信を確認してください");
+    });
+  }
+  function mpInitFromUrlOrSaved() {
+    mp.myId = mpMyId();
+    var params = new URLSearchParams(location.search);
+    var roomParam = params.get("room");
+    var saved = null;
+    try { saved = localStorage.getItem("golfMpRoomCode"); } catch (e) {}
+    var target = roomParam ? roomParam.toUpperCase() : saved;
+    if (!target) return;
+    // 再読み込み・切断からの復帰: 参加中の部屋が進行中なら自動で戻る
+    mpLoadSupabase().then(function (sb) {
+      return sb.from("rooms").select("*").eq("code", target).maybeSingle();
+    }).then(function (res) {
+      var room = res && res.data;
+      if (!room) { if (roomParam) mpOpenLobby(target); return; }
+      var role = room.host_id === mp.myId ? "host"
+        : room.guest_id === mp.myId ? "guest" : null;
+      if (!role || room.status === "finished") {
+        try { localStorage.removeItem("golfMpRoomCode"); } catch (e) {}
+        if (roomParam && !role) mpOpenLobby(target);
+        return;
+      }
+      if (state !== "start" || $("startOverlay").hidden) return; // 既に遊び始めていたら邪魔しない
+      mpEnterRoom(room, role, true);
+    }).catch(function () { if (roomParam) mpOpenLobby(target); });
+  }
+
+
   /* ================= Buttons ================= */
   $("startBtn").addEventListener("click", startRound);
   $("replayBtn").addEventListener("click", startRound);
+  $("onlineBtn").addEventListener("click", function () { mpOpenLobby(""); });
+  $("mpBackBtn").addEventListener("click", function () { $("mpOverlay").hidden = true; });
+  $("mpCreateBtn").addEventListener("click", mpCreateRoom);
+  $("mpJoinBtn").addEventListener("click", function () { mpJoinRoom($("mpCodeInput").value); });
+  $("mpCancelBtn").addEventListener("click", mpLeave);
+  $("mpLeaveBtn").addEventListener("click", mpLeave);
+  $("rematchBtn").addEventListener("click", mpRematch);
+  $("titleBtn").addEventListener("click", mpLeave);
+  $("mpCopyBtn").addEventListener("click", function () {
+    var link = $("mpInviteLink").value;
+    function done() { $("mpWaitStatus").textContent = "招待リンクをコピーしました。相手に送ってください"; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done).catch(function () {
+        $("mpInviteLink").select();
+        document.execCommand && document.execCommand("copy");
+        done();
+      });
+    } else {
+      $("mpInviteLink").select();
+      document.execCommand && document.execCommand("copy");
+      done();
+    }
+  });
   $("nextHoleBtn").addEventListener("click", function () {
     $("holeOverlay").hidden = true;
     if (holeIdx < 2) startHole(holeIdx + 1);
@@ -3122,6 +4195,11 @@
       }
     }
 
+    if (state === "replay") {
+      mpReplayFrame(now);
+      updateHUD();
+    }
+
     if (state === "shot") {
       var scale = rolling ? 1.25 : 1.4;
       if (cupFx.active && cupFx.mode === "watch") {
@@ -3139,6 +4217,16 @@
         ballTrail.push({ x: ball.x, y: ball.y, z: ball.z });
         if (ballTrail.length > trailCap) ballTrail.splice(0, ballTrail.length - trailCap);
       }
+      if (mp.active && mp.pendingShot) {
+        var psNow = performance.now() - mp.pendingShot.t0;
+        if (psNow - mp.pendingShot.lastSample >= 45) {
+          mp.pendingShot.lastSample = psNow;
+          mp.pendingShot.traj.push([Math.round(psNow),
+            Math.round(ball.x * 100) / 100,
+            Math.round(ball.y * 100) / 100,
+            Math.round(ball.z * 100) / 100]);
+        }
+      }
       updateHUD();
     }
 
@@ -3148,8 +4236,11 @@
       // right beside the hole, low, looking across the cup
       targetAng = cupFx.camAng;
       targetX = cupFx.camX; targetY = cupFx.camY; targetH = 1.3;
-    } else if (state === "shot") {
-      var vx = rolling ? rollDir.x : vel.x, vy = rolling ? rollDir.y : vel.y;
+    } else if (state === "shot" || state === "replay") {
+      var vx = state === "replay" ? Math.sin(aimAngle)
+        : rolling ? rollDir.x : vel.x;
+      var vy = state === "replay" ? Math.cos(aimAngle)
+        : rolling ? rollDir.y : vel.y;
       var sp = Math.hypot(vx, vy);
       targetAng = sp > 1 ? Math.atan2(vx, vy) : cam.ang;
       var back = rolling ? 18 : 25;
@@ -3200,6 +4291,22 @@
   resize();
   updateHUD(); renderClubs(); updateLieInfo(); updatePad();
   requestAnimationFrame(frame);
+  mpInitFromUrlOrSaved();
+  window.__golfDebug = function () {
+    return {
+      state: state, holeIdx: holeIdx, strokes: strokes,
+      ball: { x: ball.x, y: ball.y }, scores: scores.slice(), club: club.id, remain: remaining(),
+      holes: HOLES.map(function (h) { return { par: h.par, dist: h.dist, pin: h.pin }; }),
+      mp: mp.active ? {
+        role: mp.role, code: mp.code, phase: mp.st && mp.st.phase,
+        turnId: mp.st && mp.st.turnId, myId: mp.myId,
+        seq: mp.st && mp.st.seq, holeIdx: mp.st && mp.st.holeIdx,
+        players: mp.st && mp.st.players, replaying: !!mp.replay,
+        pending: !!mp.pendingShot, lastSeenOutcome: mp.lastSeenOutcome,
+        turnStartsAt: mp.st && mp.st.turnStartsAt, deadline: mp.st && mp.st.deadline
+      } : null
+    };
+  };
 })();
 </script>
 <script>
