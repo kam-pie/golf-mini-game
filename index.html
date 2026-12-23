@@ -365,6 +365,7 @@
 
   /* ---------- Online multiplayer ---------- */
   #mpBar {
+    position: relative;
     flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
     padding: 5px 8px; background: var(--paper-dim);
     border-bottom: 2px solid var(--ink); font-size: 12px; font-weight: 800;
@@ -382,6 +383,29 @@
   }
   #mpTimer { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
   #mpTimer.mpUrgent { color: var(--flag); }
+  #mpReactBtn {
+    border: 1.5px solid var(--ink); border-radius: 3px; background: #fff;
+    font-size: 14px; padding: 3px 7px; box-shadow: 2px 2px 0 var(--ink); flex: 0 0 auto;
+  }
+  #mpReactPalette {
+    position: absolute; right: 8px; top: 100%; margin-top: 6px; z-index: 30;
+    display: flex; gap: 2px; background: #fff; border: 2px solid var(--ink);
+    border-radius: 8px; padding: 6px; box-shadow: 3px 3px 0 var(--ink);
+  }
+  #mpReactPalette[hidden] { display: none; }
+  #mpReactPalette button {
+    border: none; background: none; font-size: 26px; padding: 4px 5px; cursor: pointer;
+  }
+  .mpBubble {
+    position: absolute; top: 100%; margin-top: 4px; z-index: 29;
+    background: #fff; border: 2px solid var(--ink); border-radius: 12px;
+    font-size: 26px; padding: 2px 10px; box-shadow: 2px 2px 0 var(--ink);
+    pointer-events: none; opacity: 0; transform: translateY(-4px) scale(.8);
+    transition: opacity .18s, transform .18s;
+  }
+  .mpBubble.show { opacity: 1; transform: translateY(0) scale(1); }
+  #mpBubbleHost { left: 10px; }
+  #mpBubbleGuest { left: 42%; }
   #mpLeaveBtn {
     border: 1.5px solid var(--ink); border-radius: 3px; background: #fff;
     color: var(--ink); font-size: 11px; font-weight: 900; padding: 4px 8px;
@@ -458,7 +482,11 @@
     <span class="mpPlayer" id="mpHost">—</span>
     <span class="mpPlayer" id="mpGuest">—</span>
     <span id="mpTimer"></span>
+    <button id="mpReactBtn" type="button" aria-label="リアクション">😊</button>
     <button id="mpLeaveBtn" type="button">退出</button>
+    <div id="mpReactPalette" hidden></div>
+    <div class="mpBubble" id="mpBubbleHost"></div>
+    <div class="mpBubble" id="mpBubbleGuest"></div>
   </div>
 
   <section id="courseWrap" aria-label="コース画面。左右にドラッグで方向調整">
@@ -3980,6 +4008,40 @@
       if (res && res.data) mpQueue(function () { return mpProcessRoom(res.data); });
     }).catch(function () {});
   }
+  var MP_REACTIONS = ["👏", "😰", "💩", "🙆‍♂️", "🙅‍♂️", "⛳️"];
+  var mpBubbleTimers = {};
+  function mpShowBubble(role, emoji) {
+    var el = $(role === "host" ? "mpBubbleHost" : "mpBubbleGuest");
+    if (!el) return;
+    el.textContent = emoji;
+    el.classList.add("show");
+    clearTimeout(mpBubbleTimers[role]);
+    mpBubbleTimers[role] = setTimeout(function () { el.classList.remove("show"); }, 2500);
+  }
+  function mpSendReaction(emoji) {
+    mpShowBubble(mp.role, emoji);
+    if (mp.channel) {
+      try {
+        mp.channel.send({ type: "broadcast", event: "reaction",
+          payload: { role: mp.role, emoji: emoji } });
+      } catch (e) {}
+    }
+  }
+  (function () {
+    var pal = $("mpReactPalette");
+    MP_REACTIONS.forEach(function (emoji) {
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = emoji;
+      b.addEventListener("click", function () {
+        pal.hidden = true;
+        mpSendReaction(emoji);
+      });
+      pal.appendChild(b);
+    });
+    $("mpReactBtn").addEventListener("click", function () {
+      pal.hidden = !pal.hidden;
+    });
+  })();
   function mpSubscribe() {
     mpLoadSupabase().then(function (sb) {
       if (mp.channel) { try { sb.removeChannel(mp.channel); } catch (e) {} }
@@ -3992,6 +4054,10 @@
         .on("postgres_changes",
           { event: "INSERT", schema: "public", table: "shots", filter: "room_id=eq." + mp.roomId },
           function () { mpFetchRoom(); })
+        .on("broadcast", { event: "reaction" }, function (msg) {
+          var d = msg && msg.payload;
+          if (d && d.role && d.role !== mp.role) mpShowBubble(d.role, d.emoji);
+        })
         .subscribe();
     }).catch(function () {});
   }
