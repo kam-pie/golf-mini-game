@@ -1049,6 +1049,18 @@
     var p = hole().pin;
     aimAngle = Math.atan2(p.x - ball.x, p.y - ball.y);
   }
+  // Clamp aim relative to the pin direction, not absolute angle:
+  // when the ball is past the pin the pin direction is near +/-PI,
+  // and an absolute clamp snapped the aim to a weird direction
+  // with no way back.
+  function clampAim(a) {
+    var p = hole().pin;
+    var base = Math.atan2(p.x - ball.x, p.y - ball.y);
+    var d = a - base;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return base + clamp(d, -1.1, 1.1);
+  }
   function aimDir() { return { x: Math.sin(aimAngle), y: Math.cos(aimAngle) }; }
 
   function suggestClub() {
@@ -3218,7 +3230,7 @@
   /* ================= Aim controls ================= */
   function nudgeAim(deg) {
     if (state !== "aim") return;
-    aimAngle = clamp(aimAngle + deg * Math.PI / 180, -1.1, 1.1);
+    aimAngle = clampAim(aimAngle + deg * Math.PI / 180);
     updateHUD();
   }
   function holdButton(el, fn) {
@@ -3245,7 +3257,7 @@
   courseWrap.addEventListener("pointermove", function (e) {
     if (!aimDrag || state !== "aim") return;
     e.preventDefault();
-    aimAngle = clamp(aimDrag.ang + (e.clientX - aimDrag.x) * 0.0016, -1.1, 1.1);
+    aimAngle = clampAim(aimDrag.ang + (e.clientX - aimDrag.x) * 0.0016);
     updateHUD();
   });
   courseWrap.addEventListener("pointerup", function () { aimDrag = null; });
