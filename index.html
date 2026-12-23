@@ -472,18 +472,11 @@
 
   <div id="controls">
     <div id="clubs" role="group" aria-label="クラブ選択"></div>
-    <div id="aimRow">
-      <div id="lieInfo"></div>
-      <button class="aimBtn" id="aimLeft" aria-label="方向を左へ">◀ 左</button>
-      <button class="aimBtn" id="aimReset" aria-label="ピンの方向に戻す">◎</button>
-      <button class="aimBtn" id="aimRight" aria-label="方向を右へ">右 ▶</button>
-    </div>
   </div>
 
   <section id="swingPad" aria-label="スイングパッド。指で反時計回りに円を描いてスイング">
     <canvas id="trace"></canvas>
     <div id="padLabel">反時計回りに円を描いてスイング！</div>
-    <div id="padSub">横長→低弾道　縦長→高弾道　右寄り→スライス　左寄り→フック</div>
   </section>
 
   <!-- Start -->
@@ -491,23 +484,7 @@
     <div class="card">
       <h1><span class="flagMark" aria-hidden="true"><svg width="44" height="37" viewBox="0 0 48 40"><ellipse cx="24" cy="34" rx="19" ry="5" fill="#7FAE67" stroke="#0E3B24" stroke-width="1.6"/><ellipse cx="24" cy="34" rx="4.5" ry="1.6" fill="#0E3B24"/><line x1="24" y1="34" x2="24" y2="4" stroke="#0E3B24" stroke-width="2.6" stroke-linecap="round"/><polygon points="24,4 43,9.5 24,16" fill="#D7263D" stroke="#0E3B24" stroke-width="1.6" stroke-linejoin="round"/></svg></span>ゴルフ 3ホール</h1>
       <p class="sub">少ない打数でカップインを目指そう</p>
-      <div class="howto">
-        <div class="row">
-          <div class="ico"><span class="ring"></span></div>
-          <p><b>反時計回りに円をなぞって離す</b><br>大きく速いほどパワー。右寄り→スライス、左寄り→フック。横長→低い弾道（ラン多め）、縦長→高い弾道（止まりやすい）。</p>
-        </div>
-        <div class="row">
-          <div class="ico"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><line x1="9" y1="4" x2="21" y2="24" stroke="#0E3B24" stroke-width="2.4" stroke-linecap="round"/><path d="M21 24 L27 25.5 L26.5 28.5 L19.5 27.5 Z" fill="#0E3B24"/><circle cx="12" cy="27" r="3" fill="#fff" stroke="#0E3B24" stroke-width="1.6"/><path d="M4 29 H28" stroke="#7FAE67" stroke-width="2.2" stroke-linecap="round"/></svg></div>
-          <p><b>クラブと方向を選ぶ</b><br>方向は ◀ ▶ か画面の左右ドラッグ。</p>
-        </div>
-        <div class="row">
-          <div class="ico"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" fill="none"><path d="M3 11 H19 a4.5 4.5 0 1 0 -4.5 -4.5" stroke="#0E3B24" stroke-width="2.4" stroke-linecap="round"/><path d="M3 18 H24 a4.5 4.5 0 1 1 -4.5 4.5" stroke="#D7263D" stroke-width="2.4" stroke-linecap="round"/><path d="M3 25 H14" stroke="#0E3B24" stroke-width="2.4" stroke-linecap="round"/></svg></div>
-          <p><b>風・池・OB・バンカーあり</b><br>池とOBは＋1打で打ち直し。パターは下から上へ縦にラインを引いて離す。グリーンは段彩図で高さが色分けされ（濃い緑＝低い、黄色＝高い）、ボールは低い方へ曲がる。</p>
-        </div>
-      </div>
-      <div class="legend">
-        <span>HOLE1 パー4</span><span>HOLE2 パー3</span><span>HOLE3 パー5</span><span>コースは毎回ランダム生成</span><span>各ホール最大10打</span><span>GREATで虹色の球筋</span><span>PERFECTで石川遼カットイン</span>
-      </div>
+      <p class="sub" style="margin-top:-6px">円をなぞってスイング、パターは縦にラインを引いて離す</p>
       <button class="bigBtn" id="startBtn">ラウンドスタート</button>
       <button class="subBtn" id="onlineBtn" type="button">オンライン対戦（2人）</button>
     </div>
@@ -1113,7 +1090,7 @@
     club = suggestClub();
     state = "aim";
     cam = { x: ball.x - aimDir().x * 16, y: ball.y - aimDir().y * 16, h: 8, ang: aimAngle };
-    setMessage("HOLE " + (idx + 1) + " パー" + hole().par + "・" + hole().dist + "m　" + hole().shapeLabel);
+    setMessage("HOLE " + (idx + 1) + " パー" + hole().par + "・" + hole().dist + "m");
     updateHUD(); renderClubs(); updateLieInfo(); updatePad();
   }
 
@@ -1181,37 +1158,22 @@
     return Math.pow(clamp(r / (club.max * f), 0, 1.4), 1 / 1.1);
   }
 
-  function updateLieInfo() {
-    var r = remaining(), sp = suggestedPower();
-    var spText = sp > 1 ? "届かない距離" :
-      "目安パワー <span class=\"suggest\">約" + Math.round(sp * 100) + "%</span>";
-    $("lieInfo").innerHTML =
-      "<b>" + club.name + " " + club.label + "</b>・" + lieLabel(lie) +
-      (lie === "bunker" ? "（飛距離ダウン）" : lie === "rough" ? "（飛距離ややダウン）" : "") +
-      "<br>残り " + fmtRemain() + " ・ " + spText;
-    var dis = state !== "aim";
-    $("aimLeft").disabled = dis; $("aimRight").disabled = dis; $("aimReset").disabled = dis;
-  }
+  function updateLieInfo() {}
 
   function updatePad() {
     pad.classList.toggle("disabled", state !== "aim");
     if (state === "aim") {
       if (club.id === "pt") {
         $("padLabel").textContent = "下から上へ縦にラインを引いて離す！";
-        $("padSub").textContent = "真っ直ぐ→真っ直ぐ　傾き→方向　長さと速さ→強さ　曲がるとブレる";
       } else {
         $("padLabel").textContent = "反時計回りに円を描いてスイング！";
-        $("padSub").textContent = "横長→低弾道　縦長→高弾道　右寄り→スライス　左寄り→フック";
       }
     } else if (state === "shot") {
       $("padLabel").textContent = "ボール飛行中…";
-      $("padSub").textContent = "";
     } else if (state === "replay") {
       $("padLabel").textContent = "相手のショットを観戦中…";
-      $("padSub").textContent = "";
     } else if (state === "wait") {
       $("padLabel").textContent = "相手の番です";
-      $("padSub").textContent = "相手のショットはここに再生されます";
     }
     if (typeof drawPadGuide === "function") drawPadGuide();
   }
@@ -1607,7 +1569,6 @@
     setTimeout(function () { $("holeOverlay").hidden = false; }, cupIn ? 650 : 350);
     updateHUD(); renderClubs(); updateLieInfo(); updatePad();
     $("padLabel").textContent = cupIn ? "カップイン！" : "ホール終了";
-    $("padSub").textContent = "";
   }
 
   function showResult() {
@@ -1884,7 +1845,7 @@
       // deflected off the lip and marked rejected, so it cannot
       // drop late after merely slowing down inside the radius.
       var dc = dist(ball, pin);
-      if (dc > 2.6) { cupFx.rejected = false; cupFx.grazed = false; }
+      if (dc > 0.75) { cupFx.rejected = false; cupFx.grazed = false; }
       if (dc < 0.55) {
         if (rollSpeed < 4.6 && !cupFx.rejected) {
           startCupSink();
@@ -3202,8 +3163,7 @@
       if (pa && !pa.invalid) {
         var dirText = Math.abs(pa.puttAngle) < 0.02 ? "真っ直ぐ" :
           pa.puttAngle > 0 ? "右へ" : "左へ";
-        $("padLabel").textContent = "パワー約" + Math.round(pa.power * 100) + "%　" +
-          dirText + (pa.wobble > 0.05 ? "・ブレ注意" : "") + "　離してパット！";
+        $("padLabel").textContent = "パワー約" + Math.round(pa.power * 100) + "%";
       } else {
         $("padLabel").textContent = "下から上へ縦にラインを引いて…";
       }
@@ -3217,8 +3177,7 @@
         var tendency = an.bias > 0.04 ? "右寄り→スライス" :
           an.bias < -0.04 ? "左寄り→フック" : "均等→まっすぐ";
         var trajText = club.id === "pt" ? "" : "・" + trajLabel(an.traj);
-        $("padLabel").textContent = "パワー約" + Math.round(an.power * 100) + "%　" +
-          tendency + trajText + "　離してショット！";
+        $("padLabel").textContent = "パワー約" + Math.round(an.power * 100) + "%";
       }
     }
   });
@@ -3275,13 +3234,6 @@
     el.addEventListener("pointerleave", stop);
     el.addEventListener("pointercancel", stop);
   }
-  holdButton($("aimLeft"), function () { nudgeAim(-1.4); });
-  holdButton($("aimRight"), function () { nudgeAim(1.4); });
-  $("aimReset").addEventListener("click", function () {
-    if (state !== "aim") return;
-    aimToPin(); updateHUD();
-    setMessage("ピンの方向に合わせました");
-  });
 
   // drag on course to aim
   var aimDrag = null;
