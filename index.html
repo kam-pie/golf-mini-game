@@ -3774,6 +3774,9 @@
         ps.claimFailed = true;
       }
     }).catch(function () { ps.claimFailed = true; });
+    // 相手画面に即「打った」表示 (DB経由より速いbroadcast)
+    if (mp.channel) { try { mp.channel.send({ type: "broadcast", event: "shot-start",
+      payload: { role: mp.role, name: mp.st.players[mp.role].name } }); } catch (e) {} }
     // 相手に「打った」ことと、飛行中の時間切れ誤判定防止を伝える
     var st = JSON.parse(JSON.stringify(mp.st));
     st.shooting = true; st.shootingAt = Date.now();
@@ -3821,8 +3824,12 @@
     mpApplyState(ns, { keepMessage: true });
     setMessage(msg + (ns.phase === "finished" ? "" :
       mpIsMyTurn() ? "　続けてあなたの番です" : "　相手の番です"));
-    // 結果 insert → rooms.state 更新。失敗したら数回リトライ
     var seq = ns.lastOutcomeSeq;
+    // 結果をbroadcastで即送る。相手はDB insert→通知→fetchを待たずに再生開始できる。
+    // DB insertは記録・再接続復旧用にそのまま行う (受信側はseqで重複排除)
+    if (mp.channel) { try { mp.channel.send({ type: "broadcast", event: "shot",
+      payload: { seq: seq, shot: payload } }); } catch (e) {} }
+    // 結果 insert → rooms.state 更新。失敗したら数回リトライ
     function send(attempt) {
       return mpLoadSupabase().then(function (sb) {
         return sb.from("shots").insert({
@@ -4054,6 +4061,23 @@
         .on("postgres_changes",
           { event: "INSERT", schema: "public", table: "shots", filter: "room_id=eq." + mp.roomId },
           function () { mpFetchRoom(); })
+        .on("broadcast", { event: "shot-start" }, function (msg) {
+          var d = msg && msg.payload;
+          if (d && d.role && d.role !== mp.role && !mp.replay) {
+            setMessage((d.name || "相手") + " が打ちました…");
+          }
+        })
+        .on("broadcast", { event: "shot" }, function (msg) {
+          var d = msg && msg.payload;
+          if (!d || !d.shot || d.shot.playerId === mp.myId) return;
+          mpQueue(function () {
+            if (d.seq <= mp.lastSeenOutcome) return Promise.resolve();
+            mp.lastSeenOutcome = d.seq;
+            return mpReplayShot(d.shot).then(function () {
+              if (d.shot.nextState) mpApplyState(d.shot.nextState, { keepMessage: true });
+            });
+          });
+        })
         .on("broadcast", { event: "reaction" }, function (msg) {
           var d = msg && msg.payload;
           if (d && d.role && d.role !== mp.role) mpShowBubble(d.role, d.emoji);
@@ -4063,7 +4087,7 @@
   }
   function mpStartLoops() {
     mpStopLoops();
-    mp.pollTimer = setInterval(mpFetchRoom, 2500);
+    mp.pollTimer = setInterval(mpFetchRoom, 1200);
     mp.tickTimer = setInterval(mpTick, 250);
   }
   function mpStopLoops() {
