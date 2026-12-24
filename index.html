@@ -3947,8 +3947,18 @@
   function mpProcessRoom(room, opts) {
     opts = opts || {};
     if (!mp.active || !room || room.id !== mp.roomId) return Promise.resolve();
-    mp.room = room;
     var st = room.state || {};
+    // 古い状態 (ポーリングの遅延応答など) で新しい状態を上書きしない。
+    // 特に終了後に古いplaying状態が届くと結果画面が消えてしまう
+    if (mp.st && st.matchId === mp.st.matchId) {
+      if (typeof st.seq === "number" && typeof mp.st.seq === "number" && st.seq < mp.st.seq) {
+        return Promise.resolve();
+      }
+      if (mp.st.phase === "finished" && st.phase !== "finished") {
+        return Promise.resolve();
+      }
+    }
+    mp.room = room;
     if (st.phase === "waiting" || room.status === "waiting") {
       mp.st = st;
       mpShowWaiting(room);
